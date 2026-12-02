@@ -22,6 +22,7 @@ export interface RegisterPayload {
   username: string
   password: string
   phone?: string
+  nickname?: string
   code?: string
 }
 
@@ -95,12 +96,15 @@ export function useAuth() {
   }
 
   /**
-   * 退出登录
-   * GET /auth/logout
-   * 需要鉴权
+   * 调用后端登出接口，调用方随后清理本地认证态。
+   * POST /auth/logout
    */
-  async function logout(): Promise<null> {
-    return await get<null>('/auth/logout')
+  async function logout(): Promise<void> {
+    try {
+      await post<null>('/auth/logout', undefined, { suppressErrorToast: true })
+    } catch {
+      // 后端不可用或 Token 已失效时，调用方仍可清理本地登录态。
+    }
   }
 
   /**

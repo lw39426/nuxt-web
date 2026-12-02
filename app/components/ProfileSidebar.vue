@@ -9,6 +9,9 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthStore();
+const toast = useToast();
+const { logout } = useAuth();
+const loggingOut = shallowRef(false);
 const route = useRoute();
 const showSettings = shallowRef(false);
 
@@ -53,11 +56,19 @@ const avatarLetter = computed(() => displayName.value.charAt(0).toUpperCase());
 const profileCover = computed(() => authStore.user?.bg_cover || '');
 
 /**
- * 退出登录：清空认证态并跳转首页
+ * 退出登录：调用后端登出接口，随后清空认证态并跳转首页
  */
-const handleLogout = () => {
-  authStore.clearAuth();
-  navigateTo('/');
+const handleLogout = async () => {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await logout();
+    authStore.clearAuth();
+    toast.add({ id: 'auth-logout', title: '已退出登录', color: 'success' });
+    await navigateTo('/');
+  } finally {
+    loggingOut.value = false;
+  }
 };
 </script>
 
@@ -147,10 +158,12 @@ const handleLogout = () => {
         </NuxtLink>
         <button
           class="flex items-center gap-3 px-4 h-11 rounded-xl text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 w-full transition-colors"
+          :disabled="loggingOut"
+          :aria-busy="loggingOut"
           @click="handleLogout"
         >
           <span class="i-carbon-logout w-5 h-5" />
-          退出登录
+          {{ loggingOut ? '正在退出…' : '退出登录' }}
         </button>
       </div>
     </div>

@@ -9,31 +9,27 @@ const route = useRoute();
 const uiStore = useUiStore();
 const { openAuthModal } = uiStore;
 const authStore = useAuthStore();
+const toast = useToast();
+const { logout } = useAuth();
+const loggingOut = ref(false);
 
-const isDropdownOpen = ref(false);
-const dropdownWrapperRef = ref<HTMLElement | null>(null);
-const dropdownStyle = ref<Record<string, string>>({});
-
-const displayName = computed(() => authStore.user?.username || '用户');
+const displayName = computed(() => authStore.user?.nickname || authStore.user?.username || '用户');
 const avatarLetter = computed(() => displayName.value.charAt(0).toUpperCase());
 
-const toggleDropdown = () => {
-  isDropdownOpen.value = !isDropdownOpen.value;
-  if (isDropdownOpen.value && dropdownWrapperRef.value) {
-    const rect = dropdownWrapperRef.value.getBoundingClientRect();
-    dropdownStyle.value = {
-      position: 'fixed',
-      top: `${rect.bottom + 8}px`,
-      right: `${window.innerWidth - rect.right}px`,
-      width: '192px'
-    };
+/**
+ * 退出登录：调用后端登出接口，随后清空本地认证态并跳转首页
+ */
+const handleLogout = async () => {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await logout();
+    authStore.clearAuth();
+    toast.add({ id: 'auth-logout', title: '已退出登录', color: 'success' });
+    await navigateTo('/');
+  } finally {
+    loggingOut.value = false;
   }
-};
-
-const handleLogout = () => {
-  authStore.clearAuth();
-  isDropdownOpen.value = false;
-  navigateTo('/');
 };
 
 // 菜单配置
@@ -60,7 +56,6 @@ const sentinelRef = ref<HTMLElement | null>(null);
 const isScrollLocked = useScrollLock(import.meta.client ? document.documentElement : null);
 watch(isMobileMenuOpen, (open) => {
   isScrollLocked.value = open;
-  if (open) isDropdownOpen.value = false;
 });
 
 // 路由切换后目录面板必须收起（软导航复用同一组件实例）
@@ -74,7 +69,6 @@ watch(
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key !== 'Escape') return;
   isMobileMenuOpen.value = false;
-  isDropdownOpen.value = false;
 };
 
 // 视口跨过 md 断点时面板被 CSS 隐藏，必须同步解锁滚动（横屏/旋转场景）
@@ -164,7 +158,7 @@ onUnmounted(() => {
            形态样式统一由 scoped CSS 的 .nav-shell / .is-capsule 声明，
            避免 UnoCSS 同优先级工具类（如 max-w-3xl / max-w-7xl）互相覆盖导致状态错乱。 -->
       <div
-        class="nav-shell w-full flex items-center justify-between px-6 py-2 md:px-8 md:py-2"
+        class="nav-shell w-full flex items-center justify-between px-3 py-2 sm:px-6 md:px-8 md:py-2"
         :class="{ 'is-capsule': isCapsule }"
       >
         <!-- 内容层 -->
@@ -210,10 +204,7 @@ onUnmounted(() => {
               aria-label="站内搜索"
               title="站内搜索"
               class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-brand"
-              @click="
-                isMobileMenuOpen = false;
-                isDropdownOpen = false;
-              "
+              @click="isMobileMenuOpen = false"
             >
               <span class="i-lucide-search h-5 w-5" aria-hidden="true" />
             </NuxtLink>
@@ -221,11 +212,15 @@ onUnmounted(() => {
             <button
               v-if="!authStore.isAuthenticated"
               type="button"
-              class="h-8 items-center justify-center relative mr-2 group hidden md:flex pl-4"
+              class="group relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full pl-3 text-sm font-medium text-fg focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)]"
               @click="openAuthModal('login')"
             >
-              <div class="flex gap-2 items-center relative z-20 text-sm font-medium text-fg">
-                <span class="mr-2">登 录</span>
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-y-0 right-0 my-auto h-8 w-8 rounded-full bg-surface-muted motion-safe:transition-[width] motion-safe:duration-300 group-hover:w-full"
+              />
+              <span class="relative">登 录</span>
+              <span class="relative grid size-8 shrink-0 place-items-center" aria-hidden="true">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="16"
@@ -241,24 +236,19 @@ onUnmounted(() => {
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" />
                 </svg>
-              </div>
-              <!-- 灰色圆形背景，Hover 时伸长 -->
-              <span
-                class="h-8 pointer-events-none z-10 w-8 group-hover:w-[120%] transition-all duration-300 absolute top-0 -right-2 bg-surface-muted rounded-full flex items-center justify-center"
-              ></span>
+              </span>
             </button>
 
             <template v-else>
               <NuxtLink
                 to="/profile/account"
-                class="flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 md:hidden"
+                class="flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)]"
                 :aria-label="`进入个人中心（${displayName}）`"
                 :title="displayName"
                 @click="isMobileMenuOpen = false"
               >
                 <span
-                  class="nav-avatar flex h-9 w-9 items-center justify-center rounded-full bg-skin-solid text-sm font-bold"
-                  aria-hidden="true"
+                  class="nav-avatar flex size-8 items-center justify-center rounded-full bg-skin-solid text-sm font-bold"
                 >
                   <UAvatar
                     :src="authStore.user?.avatar || undefined"
@@ -269,28 +259,19 @@ onUnmounted(() => {
                   />
                 </span>
               </NuxtLink>
-              <div
-                ref="dropdownWrapperRef"
-                class="relative hidden h-8 w-8 items-center justify-center md:flex"
+              <button
+                type="button"
+                class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/20 md:gap-1.5 md:text-sm"
+                :disabled="loggingOut"
+                :aria-busy="loggingOut"
+                @click="
+                  isMobileMenuOpen = false;
+                  handleLogout();
+                "
               >
-                <button
-                  type="button"
-                  class="nav-avatar flex h-9 w-9 items-center justify-center rounded-full bg-skin-solid font-bold text-sm transition-all md:h-full md:w-full"
-                  :title="displayName"
-                  aria-haspopup="menu"
-                  :aria-expanded="isDropdownOpen"
-                  aria-label="打开用户菜单"
-                  @click="toggleDropdown"
-                >
-                  <UAvatar
-                    :src="authStore.user?.avatar || undefined"
-                    :text="avatarLetter"
-                    alt=""
-                    class="size-full bg-transparent"
-                    :ui="{ image: 'object-cover', fallback: 'text-inherit font-bold' }"
-                  />
-                </button>
-              </div>
+                <span class="i-carbon-logout size-4" aria-hidden="true" />
+                {{ loggingOut ? '正在退出…' : '退出登录' }}
+              </button>
             </template>
 
             <!-- 移动端目录按钮：与搜索按钮使用相同尺寸 -->
@@ -337,73 +318,6 @@ onUnmounted(() => {
             <div :class="[item.icon, 'h-5 w-5 shrink-0 text-fg-subtle']"></div>
             {{ item.name }}
           </NuxtLink>
-
-          <div class="my-2 h-px bg-line"></div>
-
-          <!-- 已登录：展示用户信息与个人中心入口 -->
-          <template v-if="authStore.isAuthenticated">
-            <NuxtLink
-              to="/profile/account"
-              class="flex min-h-11 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
-              :aria-label="`进入个人中心（${displayName}）`"
-              @click="isMobileMenuOpen = false"
-            >
-              <div
-                class="nav-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-skin-solid text-sm font-bold"
-              >
-                <UAvatar
-                  :src="authStore.user?.avatar || undefined"
-                  :text="avatarLetter"
-                  alt=""
-                  class="size-full bg-transparent"
-                  :ui="{ image: 'object-cover', fallback: 'text-inherit font-bold' }"
-                />
-              </div>
-              <div class="min-w-0">
-                <p class="truncate text-[15px] font-semibold text-fg">
-                  {{ displayName }}
-                </p>
-                <p class="text-xs text-fg-subtle">已登录</p>
-              </div>
-            </NuxtLink>
-            <button
-              type="button"
-              class="flex h-11 w-full items-center gap-3 rounded-xl px-2 text-[15px] font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20"
-              @click="
-                isMobileMenuOpen = false;
-                handleLogout();
-              "
-            >
-              <div class="i-carbon-logout h-5 w-5 shrink-0"></div>
-              退出登录
-            </button>
-          </template>
-
-          <!-- 未登录：登录 / 注册入口（并排，主次分明） -->
-          <template v-else>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                class="h-11 rounded-xl bg-brand text-[15px] font-semibold text-on-brand transition active:scale-[0.98]"
-                @click="
-                  isMobileMenuOpen = false;
-                  openAuthModal('login');
-                "
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                class="h-11 rounded-xl border border-line text-[15px] font-medium text-fg transition hover:bg-surface-muted active:scale-[0.98]"
-                @click="
-                  isMobileMenuOpen = false;
-                  openAuthModal('register');
-                "
-              >
-                注册
-              </button>
-            </div>
-          </template>
         </div>
       </Transition>
     </nav>
@@ -416,57 +330,17 @@ onUnmounted(() => {
       @click="isMobileMenuOpen = false"
     />
   </div>
-
-  <!-- 下拉菜单：使用 Teleport 渲染到 body，避免受导航栏层叠上下文与溢出裁剪影响 -->
-  <Teleport to="body">
-    <Transition
-      enter-active-class="transition duration-100 ease-out"
-      enter-from-class="opacity-0 scale-95"
-      enter-to-class="opacity-100 scale-100"
-      leave-active-class="transition duration-75 ease-in"
-      leave-from-class="opacity-100 scale-100"
-      leave-to-class="opacity-0 scale-95"
-    >
-      <div
-        v-if="isDropdownOpen"
-        class="hidden rounded-xl bg-elevated shadow-lg ring-1 ring-black/5 dark:ring-white/10 py-1 z-[100] md:block"
-        :style="dropdownStyle"
-      >
-        <div class="px-4 py-2 border-b border-line">
-          <p class="text-sm font-medium text-fg truncate">
-            {{ displayName }}
-          </p>
-        </div>
-        <NuxtLink
-          to="/profile/account"
-          class="flex items-center gap-2 px-4 py-2 text-sm text-fg hover:bg-surface-muted"
-          @click="isDropdownOpen = false"
-        >
-          <span class="i-carbon-user w-4 h-4" />
-          个人中心
-        </NuxtLink>
-        <button
-          class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 w-full"
-          @click="handleLogout"
-        >
-          <span class="i-carbon-logout w-4 h-4" />
-          退出登录
-        </button>
-      </div>
-    </Transition>
-
-    <!-- 点击外部关闭的透明层 -->
-    <div
-      v-if="isDropdownOpen"
-      class="fixed inset-0 z-[99] hidden md:block"
-      @click="isDropdownOpen = false"
-    />
-  </Teleport>
 </template>
 
 <style scoped>
 .navbar-fixed-position {
-  top: calc(10px + var(--app-viewport-top, 0px));
+  top: 0;
+}
+
+@media (width < 768px) {
+  .navbar-fixed-position {
+    top: calc(10px + var(--app-viewport-top, 0px));
+  }
 }
 
 .navbar-viewport-spacer {
