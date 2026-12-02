@@ -38,7 +38,7 @@ module.exports = {
         NITRO_HOST: '127.0.0.1',
 
         // BFF 后端地址（同机直连 Flask）
-        NUXT_API_SECRET_BASE: 'http://127.0.0.1:5050/api/v1',
+        NUXT_API_SECRET_BASE: 'http://127.0.0.1:5000/api/v1',
 
         // Mock 开关：生产环境必须 false
         NUXT_PUBLIC_USE_MOCK: 'false',

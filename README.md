@@ -187,6 +187,9 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
         proxy_set_header Host $host;
+        # 公网直接入口覆盖客户端伪造的转发头；有 CDN 时先配置可信 real_ip。
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_cache_bypass $http_upgrade;
     }
 }
@@ -224,3 +227,16 @@ docker build -t nuxt-web .
 docker run -d -p 3000:3000 --name nuxt-web nuxt-web
 ```
 
+
+
+### 登录日志真实 IP 透传
+
+请求链为浏览器 → 入口 Nginx → Nuxt BFF → Flask。BFF 保留已有 X-Forwarded-For 并追加实际连接对端，原始 User-Agent 继续从当前请求转发。
+Flask 需配置 CLIENT_IP_TRUSTED_PROXIES，只列出真实中间代理的精确 IP/最小 CIDR，从链的右侧逐层剥离可信代理，不直接信任第一个值。
+例如 Nginx 从本机 127.0.0.1 连接 Nuxt，Flask 看到 Docker 网关 172.23.0.1，则按实际网络核对后配置 CLIENT_IP_TRUSTED_PROXIES=172.23.0.1/32,127.0.0.1/32。
+
+入口 Nginx 的 IP 转发头配置见上方示例。有 CDN/负载均衡时，只对其官方出口启用 Nginx real_ip，再覆盖转发头，不能直接采信公网请求自带的值。
+若 NUXT_API_SECRET_BASE 指向另一层 Nginx 的 /uapi，则该内部代理应保留链并追加对端（$proxy_add_x_forwarded_for），且只允许可信服务访问；否则覆盖会再次丢失用户 IP。
+同机且网络可达时，可将 Nuxt 私有后端地址指向 Flask 的本机映射 http://127.0.0.1:5000/api/v1，减少 /uapi 二次代理；容器内 127.0.0.1 指自身，不能照搬该地址。
+
+部署后使用手机网络新登录一次核验；历史网关 IP 记录无法倒推出真实用户地址。公网 IP 归属地是大致运营商出口位置，不是 GPS，地理服务失败时位置仍可能为空。

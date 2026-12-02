@@ -101,6 +101,27 @@ describe('登录 BFF 的真实 HTTP 转发', () => {
     expect(request.headers['x-unrelated']).toBeUndefined()
   })
 
+  it('保留代理链并追加实际连接对端，不将第一个转发值当成真实 IP', async () => {
+    await $fetch('/api/v1/auth/loginByUsername', {
+      baseURL,
+      method: 'POST',
+      headers: { 'X-Forwarded-For': '1.1.1.1, 8.8.8.8', 'X-Real-IP': '9.9.9.9' },
+      body: { username: 'test', password: 'test' }
+    })
+    const headers = received.at(-1)!.headers
+    expect(headers['x-forwarded-for']).toMatch(/^1\.1\.1\.1, 8\.8\.8\.8, (?:::ffff:)?127\.0\.0\.1$/)
+    expect(headers['x-real-ip']).toBeUndefined()
+  })
+
+  it('没有代理头时只转发真实连接对端', async () => {
+    await $fetch('/api/v1/auth/loginByUsername', {
+      baseURL,
+      method: 'POST',
+      body: { username: 'test', password: 'test' }
+    })
+    expect(received.at(-1)!.headers['x-forwarded-for']).toMatch(/^(?:::ffff:)?127\.0\.0\.1$/)
+  })
+
   it('并发请求保持各自 UA，不复用其他用户的信息', async () => {
     const agents = ['Test-Desktop-UA', 'Test-Mobile-UA']
     const start = received.length

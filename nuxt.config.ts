@@ -148,7 +148,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // 仅服务端可用：后端地址（含路由前缀），BFF 层直连
     // - 本地: http://127.0.0.1:5050/api/v1（直连 Flask）
-    // - 线上: http://127.0.0.1:5050/api/v1（服务器回环地址直连 Flask）
+    // - 线上: http://127.0.0.1:5000/api/v1（PM2 注入，宿主机映射至 Flask 容器 5050）
     apiSecretBase,
     // 搜索位于 /api/search，可单独配置上游完整地址。
     apiSearchUrl: process.env.NUXT_API_SEARCH_URL || '',

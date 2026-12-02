@@ -56,9 +56,12 @@ function buildForwardHeaders(event: H3Event, forwardCookie: boolean): Record<str
     if (cookie) headers.Cookie = cookie
   }
 
-  const clientIp = getRequestIP(event, { xForwardedFor: true })
-  if (clientIp) {
-    headers['X-Forwarded-For'] = clientIp
+  // 保留完整链并追加真实连接对端，Flask 从右向左校验可信代理。
+  // 不直接取客户端可伪造的第一个 XFF；入口 Nginx 必须覆盖外部转发头。
+  const peerIp = getRequestIP(event, { xForwardedFor: false })
+  if (peerIp) {
+    const forwarded = getHeader(event, 'x-forwarded-for')?.trim()
+    headers['X-Forwarded-For'] = forwarded ? `${forwarded}, ${peerIp}` : peerIp
   }
 
   return headers
@@ -93,7 +96,7 @@ export async function proxyToBackend<T>(
 
   // 拼接语义由 NUXT_API_SECRET_BASE 定义：
   // - 本地: http://127.0.0.1:5050/api/v1
-  // - 线上: http://<服务器IP>/uapi（由 Nginx 的 /uapi location 转发到 Flask 的 /api/v1）
+  // - 线上: http://127.0.0.1:5000/api/v1（PM2 注入，直接走 Flask 宿主机端口）
   // 后端不可用时由此处抛错，由 withMockFallback 决定是否降级
   return await $fetch<BffResponse<T>>(path, {
     baseURL: config.apiSecretBase,
