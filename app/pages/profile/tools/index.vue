@@ -29,6 +29,13 @@ const tools = [
     icon: 'i-lucide-whole-word',
     to: '/profile/tools/word-count',
     action: '开始统计'
+  },
+  {
+    title: '文本对比',
+    description: '比较原文和修改稿，查看新增、删除和替换的内容。',
+    icon: 'i-lucide-file-diff',
+    to: '/profile/tools/text-diff',
+    action: '开始对比'
   }
 ];
 </script>

@@ -43,7 +43,9 @@ const menuItems: MenuItem[] = [
  * @param path 菜单项路径
  */
 const isActive = (path: string) =>
-  route.path === path || (path === '/profile/favorites' && route.path === '/profile/collection');
+  route.path === path ||
+  (path === '/profile/favorites' && route.path === '/profile/collection') ||
+  (path === '/profile/tools' && route.path.startsWith('/profile/tools/'));
 
 // 展示名优先取昵称（第三方登录），其次用户名，最后兜底「用户」
 const displayName = computed(() => authStore.user?.nickname || authStore.user?.username || '用户');
