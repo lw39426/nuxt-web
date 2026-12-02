@@ -3,6 +3,13 @@ import PageHeader from '~/components/ui/PageHeader.vue';
 
 const tools = [
   {
+    title: 'PDF 转图片',
+    description: '在本地将 PDF 页面转为 PNG 或 JPG，支持打包下载。',
+    icon: 'i-lucide-file-image',
+    to: '/profile/tools/pdf-to-image',
+    action: '开始转换'
+  },
+  {
     title: '商品对比',
     description: '并排查看商品信息，比较细节后再做选择。',
     icon: 'i-carbon-compare',
