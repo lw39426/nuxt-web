@@ -8,6 +8,7 @@ import {
   reactive,
   shallowRef,
   Suspense,
+  watch,
   type Component
 } from 'vue'
 import ProductFilterPanel from '~/components/product/ProductFilterPanel.vue'
@@ -96,21 +97,26 @@ let catalog: Awaited<ReturnType<typeof useProductCatalog>>
 
 /** 模拟 Nuxt 的可解构 Promise、响应式状态、lazy 挂载请求与显式 refresh。 */
 function useAsyncDataStub<T>(
-  _key: string,
+  key: string | Readonly<{ value: string }>,
   handler: () => Promise<T>,
-  options: { default: () => T; lazy?: boolean }
+  options: { default?: () => T; lazy?: boolean }
 ) {
-  const data = shallowRef(options.default())
+  const data = shallowRef(options.default?.())
   const error = shallowRef<unknown>(null)
   const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>('idle')
+  let latestRequest = 0
   const refresh = vi.fn(async () => {
+    const request = ++latestRequest
     status.value = 'pending'
     error.value = null
     try {
-      data.value = await handler()
+      const result = await handler()
+      if (request !== latestRequest) return
+      data.value = result
       status.value = 'success'
     } catch (cause) {
-      data.value = options.default()
+      if (request !== latestRequest) return
+      data.value = options.default?.()
       error.value = cause
       status.value = 'error'
     }
@@ -118,6 +124,7 @@ function useAsyncDataStub<T>(
   const state = { data, error, status, refresh }
   if (options.lazy) {
     onBeforeMount(() => void refresh())
+    if (typeof key !== 'string') watch(key, () => void refresh(), { flush: 'sync' })
     return Object.assign(Promise.resolve(state), state)
   }
   return Object.assign(
@@ -196,9 +203,8 @@ async function mountCatalog(query: Record<string, unknown> = {}) {
   return wrapper
 }
 
-/** 展开筛选并切换品牌标签，不依赖品牌展示名称定位 tab。 */
-async function openBrands(wrapper: VueWrapper) {
-  await wrapper.get('button[aria-expanded]').trigger('click')
+/** 切换品牌标签，不依赖品牌展示名称定位 tab。 */
+async function showBrands(wrapper: VueWrapper) {
   await wrapper.get('[role="tab"][id$="-tab-brand"]').trigger('click')
 }
 
@@ -207,8 +213,20 @@ function brandPanel(wrapper: VueWrapper) {
   return wrapper.get('[role="tabpanel"][id$="-group-brand"]')
 }
 
+function mockDesktopViewport(matches: boolean) {
+  const mediaQuery = Object.assign(new EventTarget(), { matches })
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => mediaQuery)
+  )
+  return mediaQuery
+}
+
 beforeEach(() => {
-  api.getEnabledBrands.mockReset().mockResolvedValue(brands)
+  mockDesktopViewport(true)
+  api.getEnabledBrands
+    .mockReset()
+    .mockImplementation(async (id?: number) => (id === 2 ? brands.slice(1) : brands))
   api.getProductCatalog.mockReset().mockResolvedValue({ categories, series: catalogSeries })
   api.getProducts.mockReset().mockImplementation(async (id: number) => {
     const item = catalogSeries.find((series) => series.categoryId === id)!
@@ -238,9 +256,51 @@ afterEach(() => {
 })
 
 describe('ProductFilterPanel 品牌筛选', () => {
+  it('桌面默认展开筛选栏，仍可手动收起和展开', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+    const toggle = wrapper.get('button[aria-expanded]')
+    const tabs = wrapper.get('[role="tablist"]')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('收起筛选')
+    expect(toggle.find('.i-lucide-chevron-up').exists()).toBe(true)
+    expect(toggle.text()).toBe('')
+    expect(tabs.isVisible()).toBe(true)
+    await wrapper.setProps({ activeFilterCount: 1 })
+    expect(toggle.attributes('aria-label')).toBe('收起筛选，已选 1 项')
+    expect(toggle.text()).toBe('1')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('展开筛选，已选 1 项')
+    expect(toggle.find('.i-lucide-sliders-horizontal').exists()).toBe(true)
+    expect(tabs.isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(tabs.isVisible()).toBe(true)
+    expect(toggle.find('.i-lucide-chevron-up').exists()).toBe(true)
+  })
+
+  it('手机默认收起筛选栏，调整屏宽时保留手动选择', async () => {
+    const mediaQuery = mockDesktopViewport(false)
+    const wrapper = mountPanel()
+    const toggle = wrapper.get('button[aria-expanded]')
+    const tabs = wrapper.get('[role="tablist"]')
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(tabs.isVisible()).toBe(false)
+
+    await toggle.trigger('click')
+    expect(tabs.isVisible()).toBe(true)
+
+    mediaQuery.dispatchEvent(Object.assign(new Event('change'), { matches: true }))
+    await flushPromises()
+    mediaQuery.dispatchEvent(Object.assign(new Event('change'), { matches: false }))
+    await flushPromises()
+    expect(tabs.isVisible()).toBe(true)
+  })
+
   it('展示品牌名称，选择事件使用品牌 code', async () => {
     const wrapper = mountPanel()
-    await openBrands(wrapper)
+    await showBrands(wrapper)
     const options = brandPanel(wrapper).findAll('button[aria-pressed]')
     expect(options.map((button) => button.text())).toEqual(['甲品牌', '乙品牌'])
     await options[0]!.trigger('click')
@@ -252,7 +312,7 @@ describe('ProductFilterPanel 品牌筛选', () => {
       filterGroups: buildProductFilterGroups([], []),
       brandsLoading: true
     })
-    await openBrands(wrapper)
+    await showBrands(wrapper)
     expect(brandPanel(wrapper).attributes('aria-busy')).toBe('true')
     expect(brandPanel(wrapper).get('[role="status"]').text()).toBe('正在加载品牌…')
     await wrapper.setProps({ brandsLoading: false })
@@ -268,13 +328,17 @@ describe('ProductFilterPanel 品牌筛选', () => {
 
   it('四个筛选标签支持 End/Home 键切换及焦点同步', async () => {
     const wrapper = mountPanel()
-    await wrapper.get('button[aria-expanded]').trigger('click')
-    expect(wrapper.findAll('[role="tab"]')).toHaveLength(4)
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
+      '类型',
+      '年代',
+      '品牌',
+      '标签'
+    ])
     await wrapper.get('[role="tablist"]').trigger('keydown', { key: 'End' })
-    const brandTab = wrapper.get('[role="tab"][id$="-tab-brand"]')
-    expect(brandTab.attributes('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(brandTab.element)
-    await brandTab.trigger('keydown', { key: 'Home' })
+    const tagTab = wrapper.get('[role="tab"][id$="-tab-tag"]')
+    expect(tagTab.attributes('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tagTab.element)
+    await tagTab.trigger('keydown', { key: 'Home' })
     const typeTab = wrapper.get('[role="tab"][id$="-tab-character_type"]')
     expect(typeTab.attributes('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(typeTab.element)
@@ -296,7 +360,7 @@ describe('目录与品牌筛选联动', () => {
     )
     const wrapper = await mountCatalog()
     expect(catalog.filteredCharacterCount.value).toBe(5)
-    await openBrands(wrapper)
+    await showBrands(wrapper)
     expect(brandPanel(wrapper).text()).toBe('正在加载品牌…')
     resolveBrands(brands)
     await flushPromises()
@@ -304,29 +368,34 @@ describe('目录与品牌筛选联动', () => {
     expect(brandPanel(wrapper).text()).toContain('甲品牌')
   })
 
-  it('多品牌 OR、跨维度 AND、名称标签移除及重置同步到 URL', async () => {
+  it('同一标签页替换选项，跨维度组合，再点已选项可取消', async () => {
     const wrapper = await mountCatalog({ campaign: 'keep' })
-    await openBrands(wrapper)
+    await showBrands(wrapper)
     for (const button of brandPanel(wrapper).findAll('button[aria-pressed]')) {
       await button.trigger('click')
       await flushPromises()
     }
-    expect(catalog.filteredCharacterCount.value).toBe(4)
-    expect(catalog.activeFilterCount.value).toBe(2)
+    expect(catalog.filteredCharacterCount.value).toBe(3)
+    expect(catalog.activeFilterCount.value).toBe(1)
     expect(replace).toHaveBeenCalled()
-    expect(route.query).toEqual({ campaign: 'keep', brand: 'brand-a,brand-b' })
-    expect(brandPanel(wrapper).findAll('[aria-pressed="true"]')).toHaveLength(2)
+    expect(route.query).toEqual({ campaign: 'keep', brand: 'brand-b' })
+    expect(
+      brandPanel(wrapper)
+        .findAll('[aria-pressed="true"]')
+        .map((button) => button.text())
+    ).toEqual(['乙品牌'])
     await wrapper.get('[role="tab"][id$="-tab-character_type"]').trigger('click')
     await wrapper.get('[role="tabpanel"][id$="-group-character_type"] button').trigger('click')
     await flushPromises()
-    expect(catalog.filteredCharacterCount.value).toBe(3)
-    expect(catalog.activeFilterCount.value).toBe(3)
-    expect(route.query.type).toBe('主角')
-    await wrapper.get('button[aria-label="移除品牌筛选 甲品牌"]').trigger('click')
-    await flushPromises()
-    expect(catalog.selectedFilters.value.brand).toEqual(['brand-b'])
     expect(catalog.filteredCharacterCount.value).toBe(2)
-    expect(route.query.brand).toBe('brand-b')
+    expect(catalog.activeFilterCount.value).toBe(2)
+    expect(route.query.type).toBe('主角')
+    await showBrands(wrapper)
+    await brandPanel(wrapper).get('button[aria-pressed="true"]').trigger('click')
+    await flushPromises()
+    expect(catalog.selectedFilters.value.brand).toBeNull()
+    expect(catalog.filteredCharacterCount.value).toBe(4)
+    expect(route.query).toEqual({ campaign: 'keep', type: '主角' })
     const reset = wrapper.findAll('button').find((button) => button.text() === '重置')!
     await reset.trigger('click')
     await flushPromises()
@@ -335,21 +404,28 @@ describe('目录与品牌筛选联动', () => {
     expect(route.query).toEqual({ campaign: 'keep' })
   })
 
-  it('从 URL 恢复分类与四维筛选，重置保留分类及分类缓存', async () => {
+  it('旧多选 URL 保留每组的第一个非空选项，重置保留分类及分类缓存', async () => {
     await mountCatalog({
       category: '1',
-      brand: ['brand-a', 'brand-b'],
+      brand: [null, '', 'brand-a', 'brand-b'],
+      type: ' 主角,反派',
+      era: '90年代,20年代',
+      tag: '热血',
+      campaign: 'keep'
+    })
+    expect(catalog.selectedFilters.value.brand).toBe('brand-a')
+    expect(catalog.activeFilterCount.value).toBe(4)
+    expect(catalog.filteredCharacterCount.value).toBe(1)
+    expect(route.query).toEqual({
+      category: '1',
+      brand: 'brand-a',
       type: '主角',
       era: '90年代',
       tag: '热血',
       campaign: 'keep'
     })
-    expect(catalog.selectedFilters.value.brand).toEqual(['brand-a', 'brand-b'])
-    expect(catalog.activeFilterCount.value).toBe(5)
-    expect(catalog.filteredCharacterCount.value).toBe(2)
     expect(catalog.activeFilterTags.value.filter((tag) => tag.key === 'brand')).toEqual([
-      { key: 'brand', label: '品牌', value: 'brand-a', displayValue: '甲品牌' },
-      { key: 'brand', label: '品牌', value: 'brand-b', displayValue: '乙品牌' }
+      { key: 'brand', label: '品牌', value: 'brand-a', displayValue: '甲品牌' }
     ])
     catalog.clearFilters()
     await flushPromises()
@@ -366,23 +442,89 @@ describe('目录与品牌筛选联动', () => {
     expect(catalog.filteredCharacterCount.value).toBe(1)
     route.query = { category: '2', brand: 'brand-b', campaign: 'keep' }
     await flushPromises()
-    expect(catalog.selectedFilters.value.brand).toEqual(['brand-b'])
+    expect(catalog.selectedFilters.value.brand).toBe('brand-b')
     expect(catalog.selectedCategoryId.value).toBe(2)
     expect(catalog.filteredCharacterCount.value).toBe(1)
     catalog.showAllCategories()
     await flushPromises()
     expect(catalog.filteredCharacterCount.value).toBe(3)
     expect(route.query).toEqual({ brand: 'brand-b', campaign: 'keep' })
-    route.query = { brand: 'brand-a' }
+    route.query = { brand: 'brand-a,brand-b' }
     await flushPromises()
     expect(catalog.filteredCharacterCount.value).toBe(1)
-    expect(catalog.selectedFilters.value.brand).toEqual(['brand-a'])
+    expect(catalog.selectedFilters.value.brand).toBe('brand-a')
+    expect(route.query).toEqual({ brand: 'brand-a' })
+    route.query = { brand: ['brand-a', 'brand-b'] }
+    await flushPromises()
+    expect(route.query).toEqual({ brand: 'brand-a' })
+  })
+
+  it('切换分类后只展示该分类的品牌，同时从 URL 移除失效品牌', async () => {
+    const wrapper = await mountCatalog({
+      category: '1',
+      brand: 'brand-a',
+      campaign: 'keep'
+    })
+    await showBrands(wrapper)
+    expect(brandPanel(wrapper).text()).toContain('甲品牌')
+
+    catalog.selectCategory(2)
+    await flushPromises()
+
+    expect(api.getEnabledBrands).toHaveBeenLastCalledWith(2)
+    expect(brandPanel(wrapper).text()).not.toContain('甲品牌')
+    expect(brandPanel(wrapper).findAll('button[aria-pressed="true"]')).toHaveLength(0)
+    expect(brandPanel(wrapper).get('button[aria-pressed="false"]').text()).toBe('乙品牌')
+    expect(route.query).toEqual({ category: '2', campaign: 'keep' })
+
+    catalog.showAllCategories()
+    await flushPromises()
+    expect(brandPanel(wrapper).text()).toContain('甲品牌')
+    expect(route.query).toEqual({ campaign: 'keep' })
+  })
+
+  it('快速切换时隐藏上一分类的选项，较晚返回的响应不会改写当前筛选', async () => {
+    let finishCategoryOne!: (value: ProductBrand[]) => void
+    const categoryOneResponse = new Promise<ProductBrand[]>((resolve) => {
+      finishCategoryOne = resolve
+    })
+    const wrapper = await mountCatalog({ brand: 'brand-b' })
+    await showBrands(wrapper)
+    api.getEnabledBrands.mockReturnValueOnce(categoryOneResponse)
+
+    catalog.selectCategory(1)
+    await flushPromises()
+    expect(brandPanel(wrapper).findAll('button[aria-pressed]')).toHaveLength(0)
+
+    catalog.selectCategory(2)
+    await flushPromises()
+    finishCategoryOne([brands[0]!])
+    await flushPromises()
+
+    expect(brandPanel(wrapper).get('button[aria-pressed="true"]').text()).toBe('乙品牌')
+    expect(route.query).toEqual({ category: '2', brand: 'brand-b' })
+  })
+
+  it('分类品牌失败时保留 URL 选择，重试得到空列表后清除失效品牌', async () => {
+    api.getEnabledBrands.mockRejectedValueOnce(new Error('后端不可用')).mockResolvedValueOnce([])
+    const wrapper = await mountCatalog({ category: '2', brand: 'brand-a', tag: '热血' })
+    await showBrands(wrapper)
+    expect(brandPanel(wrapper).get('[role="alert"]').text()).toContain('品牌加载失败')
+    expect(route.query).toEqual({ category: '2', brand: 'brand-a', tag: '热血' })
+
+    await brandPanel(wrapper).get('button').trigger('click')
+    await flushPromises()
+
+    expect(api.getEnabledBrands.mock.calls).toEqual([[2], [2]])
+    expect(route.query).toEqual({ category: '2', tag: '热血' })
+    expect(catalog.filteredCharacterCount.value).toBe(1)
+    expect(brandPanel(wrapper).find('[role="alert"]').exists()).toBe(false)
   })
 
   it('失败不补造品牌选项，重试重新调用接口且保留已有筛选', async () => {
     api.getEnabledBrands.mockRejectedValueOnce(new Error('后端不可用'))
     const wrapper = await mountCatalog({ brand: 'brand-a', type: '主角' })
-    await openBrands(wrapper)
+    await showBrands(wrapper)
     expect(brandPanel(wrapper).get('[role="alert"]').text()).toContain('品牌加载失败')
     expect(brandPanel(wrapper).findAll('button[aria-pressed]')).toHaveLength(0)
     expect(catalog.filteredCharacterCount.value).toBe(1)
@@ -390,7 +532,7 @@ describe('目录与品牌筛选联动', () => {
     await brandPanel(wrapper).get('button').trigger('click')
     await flushPromises()
     expect(api.getEnabledBrands).toHaveBeenCalledTimes(2)
-    expect(catalog.selectedFilters.value.brand).toEqual(['brand-a'])
+    expect(catalog.selectedFilters.value.brand).toBe('brand-a')
     expect(catalog.activeFilterCount.value).toBe(2)
     expect(route.query).toEqual({ brand: 'brand-a', type: '主角' })
     expect(wrapper.get('button[aria-label="移除品牌筛选 甲品牌"]').exists()).toBe(true)

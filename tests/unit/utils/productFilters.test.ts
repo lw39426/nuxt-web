@@ -69,7 +69,7 @@ describe('productFilters', () => {
       { value: '00年代', label: '00年代' },
       { value: '20年代', label: '20年代' }
     ])
-    expect(groups[2]?.options).toEqual([{ value: '热血', label: '热血' }])
+    expect(groups[3]?.options).toEqual([{ value: '热血', label: '热血' }])
   })
 
   it('品牌候选项只来自显式真实品牌列表，不从商品或作品分类推导', () => {
@@ -100,12 +100,12 @@ describe('productFilters', () => {
     expect(applyProductFilters(input, createEmptyProductFilters())).toBe(input)
   })
 
-  it('多品牌按 OR、与类型年代标签按 AND 过滤，并隐藏空系列', () => {
+  it('品牌、类型、年代和标签组合过滤，并隐藏空系列', () => {
     const filters = createEmptyProductFilters()
-    filters.brand = [brandA.code, brandB.code]
-    filters.character_type = ['主角']
-    filters.era = ['90年代']
-    filters.tag = ['热血']
+    filters.brand = brandA.code
+    filters.character_type = '主角'
+    filters.era = '90年代'
+    filters.tag = '热血'
     const matching = {
       character_type: '主角',
       era: '90年代',
@@ -121,7 +121,7 @@ describe('productFilters', () => {
           product({ ...matching, id: 3, brand: otherBrand }),
           product({ ...matching, id: 4, brand: brandA, character_type: '反派' }),
           product({ ...matching, id: 5, brand: brandA, era: '00年代' }),
-          product({ ...matching, id: 6, brand: brandB, tags: [] })
+          product({ ...matching, id: 6, brand: brandA, tags: [] })
         ]),
         series([product({ ...matching, id: 7, brand: otherBrand })], 2)
       ],
@@ -129,7 +129,7 @@ describe('productFilters', () => {
     )
 
     expect(result).toHaveLength(1)
-    expect(result[0]?.products.map((item) => item.id)).toEqual([1, 2])
+    expect(result[0]?.products.map((item) => item.id)).toEqual([1])
   })
 
   it('品牌只匹配 code 而非名称，排除 null 品牌与空 code', () => {
@@ -143,27 +143,28 @@ describe('productFilters', () => {
       ])
     ]
 
-    filters.brand = [brandA.code]
+    filters.brand = brandA.code
     expect(applyProductFilters(input, filters)[0]?.products.map((item) => item.id)).toEqual([1])
 
-    filters.brand = ['品牌新名称']
+    filters.brand = '品牌新名称'
     expect(applyProductFilters(input, filters)).toEqual([])
   })
 
   it('统计包含品牌的已选数量，展示已选名称并保留未知品牌 code', () => {
     const filters = createEmptyProductFilters()
-    filters.character_type = ['主角']
-    filters.era = ['90年代']
-    filters.tag = ['热血', '侦探']
-    filters.brand = [brandA.code, 'UNKNOWN']
+    filters.character_type = '主角'
+    filters.era = '90年代'
+    filters.tag = '热血'
+    filters.brand = brandA.code
 
-    expect(countActiveFilters(filters)).toBe(6)
+    expect(countActiveFilters(filters)).toBe(4)
     expect(buildActiveFilterTags(filters, [brandA, brandB])).toEqual([
       { key: 'character_type', label: '类型', value: '主角', displayValue: '主角' },
       { key: 'era', label: '年代', value: '90年代', displayValue: '90年代' },
       { key: 'tag', label: '标签', value: '热血', displayValue: '热血' },
-      { key: 'tag', label: '标签', value: '侦探', displayValue: '侦探' },
-      { key: 'brand', label: '品牌', value: 'BRAND-A', displayValue: '品牌甲' },
+      { key: 'brand', label: '品牌', value: 'BRAND-A', displayValue: '品牌甲' }
+    ])
+    expect(buildActiveFilterTags({ ...createEmptyProductFilters(), brand: 'UNKNOWN' })).toEqual([
       { key: 'brand', label: '品牌', value: 'UNKNOWN', displayValue: 'UNKNOWN' }
     ])
   })

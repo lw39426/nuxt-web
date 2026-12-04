@@ -13,14 +13,16 @@ const BRAND_PAGE_SIZE = 50
 export function useBrandApi() {
   const { get } = useApi()
 
-  /** 加载全部启用品牌；满页继续请求，失败时不返回不完整列表。 */
-  async function getEnabledBrands(): Promise<ProductBrand[]> {
+  /** 加载启用品牌，可按商品分类限定范围。 */
+  async function getEnabledBrands(categoryId?: number): Promise<ProductBrand[]> {
+    const path = categoryId == null ? '/brand/list' : `/brand/by-category/${categoryId}`
+    const filters = categoryId == null ? { status: 1 } : {}
     const brands = new Map<string, ProductBrand>()
 
     for (let page = 1; ; page++) {
       const response = await get<BrandListResponse>(
-        '/brand/list',
-        { status: 1, page, pageSize: BRAND_PAGE_SIZE },
+        path,
+        { ...filters, page, pageSize: BRAND_PAGE_SIZE },
         { suppressErrorToast: true }
       )
       if (!Array.isArray(response?.list)) throw new Error('品牌列表响应格式错误')

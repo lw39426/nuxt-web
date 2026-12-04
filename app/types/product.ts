@@ -129,7 +129,7 @@ export interface ProductActiveFilterTag {
 }
 
 /** 筛选状态 */
-export type ProductCatalogFilters = Record<ProductFilterKey, string[]>
+export type ProductCatalogFilters = Record<ProductFilterKey, string | null>
 
 export interface FilterOption {
   label: string

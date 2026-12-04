@@ -54,6 +54,21 @@ describe('useBrandApi', () => {
     )
   })
 
+  it('分类品牌的每一页都请求该分类的端点', async () => {
+    const first = brandList(50, 'FIRST')
+    const last = brandList(1, 'LAST')
+    get.mockResolvedValueOnce({ list: first }).mockResolvedValueOnce({ list: last })
+
+    await expect(useBrandApi().getEnabledBrands(2)).resolves.toEqual([...first, ...last])
+    expect(get.mock.calls).toEqual(
+      [1, 2].map((page) => [
+        '/brand/by-category/2',
+        { page, pageSize: 50 },
+        { suppressErrorToast: true }
+      ])
+    )
+  })
+
   it('按 code 去重并跳过无效 code，仍按原始 50 条记录继续分页', async () => {
     const original = { code: 'A', name: '同名品牌', logo: 'old.png' }
     const updated = { ...original, logo: 'new.png' }

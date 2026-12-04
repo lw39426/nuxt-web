@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import type {
   ProductBrand,
   ProductCatalogFilters,
@@ -18,63 +18,47 @@ import {
 } from '~/utils/productFilters'
 
 const CATEGORY_PAGE_SIZE = 100
+const FILTER_QUERY_PARAMS = ['category', 'type', 'era', 'tag', 'brand'] as const
 
 type QueryRecord = Record<string, unknown>
 
-function toArray(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value
-      .flatMap((item) => String(item).split(','))
-      .map((item) => item.trim())
-      .filter(Boolean)
-  }
-  if (typeof value === 'string') {
-    return value
+/** 旧链接可能有逗号分隔或重复参数，取第一个非空选项。 */
+function parseFilterValue(value: unknown): string | null {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    if (typeof item !== 'string') continue
+    const first = item
       .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
+      .map((option) => option.trim())
+      .find(Boolean)
+    if (first) return first
   }
-  return []
+  return null
 }
 
 function parseCategoryId(value: unknown): number | null {
   const raw = Array.isArray(value) ? value[0] : value
   if (raw == null || raw === '') return null
   const id = Number(raw)
-  return Number.isFinite(id) && id > 0 ? id : null
+  return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
 /** 从 URL 恢复各维度筛选，品牌值为 code 而非名称。 */
 function parseFilters(query: QueryRecord): ProductCatalogFilters {
   return {
-    character_type: toArray(query.type),
-    era: toArray(query.era),
-    tag: toArray(query.tag),
-    brand: toArray(query.brand)
+    character_type: parseFilterValue(query.type),
+    era: parseFilterValue(query.era),
+    tag: parseFilterValue(query.tag),
+    brand: parseFilterValue(query.brand)
   }
 }
 
-function sameArray(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false
-  const set = new Set(a)
-  return b.every((item) => set.has(item))
-}
-
-/** 比较筛选状态，避免 URL 与品牌多选状态之间重复同步。 */
 function sameFilters(a: ProductCatalogFilters, b: ProductCatalogFilters): boolean {
   return (
-    sameArray(a.character_type, b.character_type) &&
-    sameArray(a.era, b.era) &&
-    sameArray(a.tag, b.tag) &&
-    sameArray(a.brand, b.brand)
+    a.character_type === b.character_type &&
+    a.era === b.era &&
+    a.tag === b.tag &&
+    a.brand === b.brand
   )
-}
-
-function sameQuery(a: Record<string, string>, b: Record<string, string>): boolean {
-  const aKeys = Object.keys(a)
-  const bKeys = Object.keys(b)
-  if (aKeys.length !== bKeys.length) return false
-  return aKeys.every((key) => a[key] === b[key])
 }
 
 /** 组合商品目录、真实品牌选项与 URL 驱动的前端筛选状态。 */
@@ -88,7 +72,7 @@ export async function useProductCatalog() {
   const { getEnabledBrands } = useBrandApi()
 
   const selectedCategoryId = ref<number | null>(parseCategoryId(route.query.category))
-  const selectedFilters = ref<ProductCatalogFilters>(parseFilters(route.query as QueryRecord))
+  const selectedFilters = shallowRef(parseFilters(route.query))
   const categoryCache = reactive(new Map<number, ProductSeriesGroup>())
   const categoryLoading = ref(false)
   let categoryRequestId = 0
@@ -96,6 +80,7 @@ export async function useProductCatalog() {
   onMounted(() => {
     const id = selectedCategoryId.value
     if (id != null) void loadCategory(id)
+    syncFilterQuery()
   })
 
   const {
@@ -103,10 +88,14 @@ export async function useProductCatalog() {
     error: brandError,
     status: brandStatus,
     refresh: refreshBrands
-  } = useAsyncData('product-brands', () => getEnabledBrands(), {
-    default: () => [] as ProductBrand[],
-    lazy: true
-  })
+  } = useAsyncData(
+    computed(() => `product-brands:${selectedCategoryId.value ?? 'all'}`),
+    async () => {
+      const categoryId = selectedCategoryId.value
+      return { categoryId, brands: await getEnabledBrands(categoryId ?? undefined) }
+    },
+    { lazy: true }
+  )
 
   const { data: catalogData, error: catalogError } = await useAsyncData(
     'product-catalog',
@@ -116,8 +105,14 @@ export async function useProductCatalog() {
     }
   )
 
-  const brands = computed<ProductBrand[]>(() => brandData.value || [])
-  const brandsLoading = computed(() => brandStatus.value === 'pending')
+  // Nuxt 切换键时可能暂时沿用旧数据，品牌候选项只展示当前分类的响应。
+  const currentBrandData = computed(() =>
+    brandData.value?.categoryId === selectedCategoryId.value ? brandData.value : undefined
+  )
+  const brands = computed<ProductBrand[]>(() => currentBrandData.value?.brands || [])
+  const brandsLoading = computed(
+    () => brandStatus.value === 'idle' || brandStatus.value === 'pending'
+  )
   const brandsError = computed(() => (brandError.value ? '品牌加载失败，请重试' : ''))
   const categories = computed<ProductCategory[]>(() => catalogData.value?.categories || [])
   const allSeries = computed<ProductSeriesGroup[]>(() => catalogData.value?.series || [])
@@ -151,7 +146,7 @@ export async function useProductCatalog() {
   const hasActiveFilters = computed(() => activeFilterCount.value > 0)
   const hasCategoryFilter = computed(() => selectedCategoryId.value != null)
 
-  /** 重新加载全部品牌，不清除当前品牌选择或其他筛选。 */
+  /** 重试当前分类范围的品牌请求。 */
   function retryBrands() {
     if (brandStatus.value !== 'pending') void refreshBrands()
   }
@@ -222,14 +217,11 @@ export async function useProductCatalog() {
     if (id != null) void loadCategory(id)
   }
 
-  /** 切换同维度多选项；品牌选项保存 code。 */
+  /** 同一维度替换选项，再点当前选项时取消。 */
   function toggleFilter(key: ProductFilterKey, option: string) {
-    const list = selectedFilters.value[key]
-    const index = list.indexOf(option)
-    if (index >= 0) {
-      list.splice(index, 1)
-    } else {
-      list.push(option)
+    selectedFilters.value = {
+      ...selectedFilters.value,
+      [key]: selectedFilters.value[key] === option ? null : option
     }
   }
 
@@ -242,73 +234,49 @@ export async function useProductCatalog() {
     selectCategory(null)
   }
 
-  /** 将已选筛选序列化到 URL，品牌多选用逗号分隔 code。 */
-  function buildQuery(): Record<string, string> {
-    const query: Record<string, string> = {}
-    if (selectedCategoryId.value != null) query.category = String(selectedCategoryId.value)
-    if (selectedFilters.value.character_type.length > 0) {
-      query.type = selectedFilters.value.character_type.join(',')
-    }
-    if (selectedFilters.value.era.length > 0) {
-      query.era = selectedFilters.value.era.join(',')
-    }
-    if (selectedFilters.value.tag.length > 0) {
-      query.tag = selectedFilters.value.tag.join(',')
-    }
-    if (selectedFilters.value.brand.length > 0) {
-      query.brand = selectedFilters.value.brand.join(',')
-    }
-    return query
+  function syncFilterQuery() {
+    if (!isClient) return
+    const { character_type: type, era, tag, brand } = selectedFilters.value
+    const category = selectedCategoryId.value
+    const next = { category: category == null ? null : String(category), type, era, tag, brand }
+    if (FILTER_QUERY_PARAMS.every((key) => route.query[key] === (next[key] ?? undefined))) return
+
+    const query = Object.fromEntries(
+      Object.entries({ ...route.query, ...next }).filter(
+        ([key, value]) => value !== null || !Object.hasOwn(next, key)
+      )
+    )
+    void router.replace({ query })
   }
 
-  /** 读取页面负责的 URL 参数，保留其他页面参数的既有语义。 */
-  function readQuery(): Record<string, string> {
-    const query: Record<string, string> = {}
-    const raw = route.query as QueryRecord
-    const categoryId = parseCategoryId(raw.category)
-    if (categoryId != null) query.category = String(categoryId)
-    const type = toArray(raw.type)
-    if (type.length > 0) query.type = type.join(',')
-    const era = toArray(raw.era)
-    if (era.length > 0) query.era = era.join(',')
-    const tag = toArray(raw.tag)
-    if (tag.length > 0) query.tag = tag.join(',')
-    const brand = toArray(raw.brand)
-    if (brand.length > 0) query.brand = brand.join(',')
-    return query
-  }
-
-  watch(
-    [selectedCategoryId, selectedFilters],
-    () => {
-      if (!isClient) return
-      const next = buildQuery()
-      if (sameQuery(next, readQuery())) return
-      const merged = { ...(route.query as Record<string, any>) }
-      delete merged.category
-      delete merged.type
-      delete merged.era
-      delete merged.tag
-      delete merged.brand
-      Object.assign(merged, next)
-      router.replace({ query: merged })
-    },
-    { deep: true }
-  )
+  watch([selectedCategoryId, selectedFilters], syncFilterQuery)
 
   watch(
     () => route.query,
     (query) => {
       const nextCategoryId = parseCategoryId(query.category)
-      const nextFilters = parseFilters(query as QueryRecord)
-      if (nextCategoryId !== selectedCategoryId.value) {
+      const nextFilters = parseFilters(query)
+      const categoryChanged = nextCategoryId !== selectedCategoryId.value
+      if (categoryChanged) {
         selectedCategoryId.value = nextCategoryId
         if (nextCategoryId != null) void loadCategory(nextCategoryId)
       }
       if (!sameFilters(nextFilters, selectedFilters.value)) {
         selectedFilters.value = nextFilters
+      } else if (!categoryChanged) {
+        syncFilterQuery()
       }
     }
+  )
+
+  watch(
+    [currentBrandData, brandStatus, () => selectedFilters.value.brand],
+    ([data, status, selectedBrand]) => {
+      if (data?.categoryId == null || status !== 'success' || !selectedBrand) return
+      if (!data.brands.some((brand) => brand.code === selectedBrand))
+        toggleFilter('brand', selectedBrand)
+    },
+    { immediate: true }
   )
 
   if (isClient) {

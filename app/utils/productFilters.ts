@@ -20,10 +20,10 @@ const ERA_ORDER = ['40年代', '80年代', '90年代', '00年代', '10年代', '
 /** 创建包含品牌维度的空筛选状态。 */
 export function createEmptyProductFilters(): ProductCatalogFilters {
   return {
-    character_type: [],
-    era: [],
-    tag: [],
-    brand: []
+    character_type: null,
+    era: null,
+    tag: null,
+    brand: null
   }
 }
 
@@ -56,35 +56,34 @@ export function buildProductFilterGroups(
       options: sortedEras.map((value) => ({ value, label: value }))
     },
     {
-      key: 'tag',
-      label: FILTER_LABELS.tag,
-      options: [...tags].map((value) => ({ value, label: value }))
-    },
-    {
       key: 'brand',
       label: FILTER_LABELS.brand,
       options: brands.map((brand) => ({ value: brand.code, label: brand.name }))
+    },
+    {
+      key: 'tag',
+      label: FILTER_LABELS.tag,
+      options: [...tags].map((value) => ({ value, label: value }))
     }
   ]
 }
 
-/** 同维度按 OR、跨维度按 AND 筛选，品牌只匹配商品的 brand.code。 */
+/** 每个维度匹配一个选项，跨维度按 AND 组合。 */
 export function applyProductFilters(
   series: ProductSeriesGroup[],
   filters: ProductCatalogFilters
 ): ProductSeriesGroup[] {
-  const { character_type: types, era: eras, tag: tags, brand: brands } = filters
-  const hasFilter = types.length > 0 || eras.length > 0 || tags.length > 0 || brands.length > 0
-  if (!hasFilter) return series
+  const { character_type: type, era, tag, brand } = filters
+  if (!type && !era && !tag && !brand) return series
 
   return series
     .map((item) => ({
       ...item,
       products: item.products.filter((product) => {
-        if (types.length > 0 && !types.includes(product.character_type || '')) return false
-        if (eras.length > 0 && !eras.includes(product.era || '')) return false
-        if (tags.length > 0 && !product.tags?.some((tag) => tags.includes(tag.name))) return false
-        if (brands.length > 0 && !brands.includes(product.brand?.code || '')) return false
+        if (type && product.character_type !== type) return false
+        if (era && product.era !== era) return false
+        if (tag && !product.tags?.some((item) => item.name === tag)) return false
+        if (brand && product.brand?.code !== brand) return false
         return true
       })
     }))
@@ -97,21 +96,23 @@ export function buildActiveFilterTags(
   brands: ProductBrand[] = []
 ): ProductActiveFilterTag[] {
   const brandNames = new Map(brands.map((brand) => [brand.code, brand.name]))
-  return (Object.keys(filters) as ProductFilterKey[]).flatMap((key) =>
-    filters[key].map((value) => ({
-      key,
-      label: FILTER_LABELS[key],
-      value,
-      displayValue: key === 'brand' ? brandNames.get(value) || value : value
-    }))
-  )
+  return (Object.keys(filters) as ProductFilterKey[]).flatMap((key) => {
+    const value = filters[key]
+    if (!value) return []
+    return [
+      {
+        key,
+        label: FILTER_LABELS[key],
+        value,
+        displayValue: key === 'brand' ? brandNames.get(value) || value : value
+      }
+    ]
+  })
 }
 
-/** 统计所有维度已选项，包括品牌多选。 */
+/** 统计已选中的筛选维度。 */
 export function countActiveFilters(filters: ProductCatalogFilters): number {
-  return (
-    filters.character_type.length + filters.era.length + filters.tag.length + filters.brand.length
-  )
+  return Object.values(filters).filter(Boolean).length
 }
 
 export function countSeriesProducts(series: ProductSeriesGroup[]): number {
