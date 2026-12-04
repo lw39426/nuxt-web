@@ -9,7 +9,5 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex items-center justify-center py-20">
-    <div class="i-carbon-circle-dash w-8 h-8 animate-spin text-fg-subtle" />
-  </div>
+  <ProfileLoading label="正在进入个人中心…" />
 </template>

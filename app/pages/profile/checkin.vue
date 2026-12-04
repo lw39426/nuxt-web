@@ -163,9 +163,7 @@ onMounted(loadStatus);
     <PageHeader title="每日签到" subtitle="坚持打卡，积攒属于你的角色积分" class="mt-2" />
 
     <!-- 加载中 -->
-    <div v-if="isLoading" class="flex justify-center py-20">
-      <div class="i-carbon-circle-dash w-8 h-8 animate-spin text-fg-subtle" />
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载签到信息…" />
 
     <!-- 加载失败 -->
     <div v-else-if="error" class="text-center py-20">

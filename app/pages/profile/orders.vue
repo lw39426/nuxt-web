@@ -114,21 +114,7 @@ onMounted(loadOrders);
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="space-y-4">
-      <div v-for="i in 3" :key="i" class="bg-surface rounded-2xl p-5 shadow-sm animate-pulse">
-        <div class="flex items-center justify-between mb-4">
-          <div class="h-4 w-32 bg-surface-muted rounded" />
-          <div class="h-6 w-16 bg-surface-muted rounded-full" />
-        </div>
-        <div class="flex items-center gap-4">
-          <div class="w-16 h-16 rounded-xl bg-surface-muted" />
-          <div class="flex-1 space-y-2">
-            <div class="h-4 w-48 bg-surface-muted rounded" />
-            <div class="h-3 w-24 bg-surface-muted rounded" />
-          </div>
-        </div>
-      </div>
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载订单…" />
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">

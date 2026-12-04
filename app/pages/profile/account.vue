@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth';
 import PageHeader from '~/components/ui/PageHeader.vue';
+import ProfileLoading from '~/components/ProfileLoading.vue';
 import { useUserApi, type UserInfo } from '~/composables/api/user';
 import { useCheckinApi } from '~/composables/api/checkin';
 import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
@@ -260,9 +261,7 @@ onMounted(() => {
     />
     <PageHeader title="个人资料" subtitle="管理您的账户信息和偏好设置" />
 
-    <div v-if="isLoading" class="flex justify-center py-20">
-      <div class="i-carbon-circle-dash w-8 h-8 animate-spin text-fg-subtle" />
-    </div>
+    <ProfileLoading v-if="isLoading" class="account-loading" />
 
     <div v-else-if="error" class="text-center py-20">
       <div class="i-carbon-warning text-5xl text-fg-subtle mb-4" />
@@ -593,6 +592,25 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.account-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 128px);
+}
+.account-loading {
+  flex: 1;
+  min-height: 260px;
+}
+@media (min-width: 640px) {
+  .account-page {
+    min-height: calc(100svh - 144px);
+  }
+}
+@media (min-width: 1024px) {
+  .account-page {
+    min-height: calc(100svh - 160px);
+  }
+}
 /**
  * 信息层样式：通过层叠定位消除 CLS
  * 两个层（展示/编辑）使用相同的 grid 布局和尺寸，

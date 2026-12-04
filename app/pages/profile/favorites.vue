@@ -134,19 +134,7 @@ onMounted(loadFavorites);
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div
-        v-for="i in 8"
-        :key="i"
-        class="bg-surface rounded-2xl overflow-hidden shadow-sm animate-pulse"
-      >
-        <div class="aspect-square bg-surface-muted" />
-        <div class="p-4 space-y-2">
-          <div class="h-4 w-3/4 bg-surface-muted rounded" />
-          <div class="h-5 w-1/3 bg-surface-muted rounded" />
-        </div>
-      </div>
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载收藏…" />
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">

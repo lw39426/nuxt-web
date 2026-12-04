@@ -82,26 +82,7 @@ onMounted(loadHistory);
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="space-y-6">
-      <div v-for="i in 2" :key="i">
-        <div class="h-4 w-16 bg-surface-muted rounded mb-3 animate-pulse" />
-        <div class="bg-surface rounded-2xl shadow-sm">
-          <div
-            v-for="j in 3"
-            :key="j"
-            class="flex items-center gap-4 p-4 animate-pulse"
-            :class="{ 'border-t border-line': j > 1 }"
-          >
-            <div class="w-16 h-16 rounded-xl bg-surface-muted" />
-            <div class="flex-1 space-y-2">
-              <div class="h-4 w-48 bg-surface-muted rounded" />
-              <div class="h-5 w-24 bg-surface-muted rounded" />
-            </div>
-            <div class="h-3 w-12 bg-surface-muted rounded" />
-          </div>
-        </div>
-      </div>
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载浏览历史…" />
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">

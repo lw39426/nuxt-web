@@ -88,19 +88,7 @@ onMounted(loadAddresses);
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div v-for="i in 4" :key="i" class="bg-surface rounded-2xl p-5 shadow-sm animate-pulse">
-        <div class="flex items-center justify-between mb-4">
-          <div class="flex items-center gap-3">
-            <div class="h-4 w-16 bg-surface-muted rounded" />
-            <div class="h-4 w-24 bg-surface-muted rounded" />
-          </div>
-          <div class="h-5 w-10 bg-surface-muted rounded-full" />
-        </div>
-        <div class="h-4 w-full bg-surface-muted rounded mb-2" />
-        <div class="h-3 w-3/4 bg-surface-muted rounded" />
-      </div>
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载收货地址…" />
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">

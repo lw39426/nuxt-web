@@ -125,19 +125,7 @@ onMounted(loadComments);
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="space-y-4">
-      <div v-for="i in 3" :key="i" class="bg-surface rounded-2xl p-5 shadow-sm animate-pulse">
-        <div class="flex items-center gap-3 mb-4">
-          <div class="w-12 h-12 rounded-xl bg-surface-muted" />
-          <div class="h-4 w-48 bg-surface-muted rounded" />
-        </div>
-        <div class="flex gap-1 mb-3">
-          <div v-for="j in 5" :key="j" class="w-4 h-4 rounded bg-surface-muted" />
-        </div>
-        <div class="h-4 w-full bg-surface-muted rounded mb-2" />
-        <div class="h-4 w-2/3 bg-surface-muted rounded" />
-      </div>
-    </div>
+    <ProfileLoading v-if="isLoading" label="正在加载我的评论…" />
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">
