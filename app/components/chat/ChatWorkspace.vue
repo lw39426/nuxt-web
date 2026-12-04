@@ -56,7 +56,7 @@ const presenceLabel = computed(() => {
 /** 连接文案只反映 Socket 状态，不据此推断本人在线资料。 */
 const connectionLabel = computed(() => {
   if (connectionState.value === 'connecting') return '连接中';
-  return connectionState.value === 'connected' ? '已连接' : '连接已断开';
+  return connectionState.value === 'connected' ? '已连接' : '已断开';
 });
 /** 分页未知且已有消息时保留手动下一页入口，不将未知状态视为没有更多。 */
 const canLoadHistory = computed(
@@ -302,20 +302,32 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <main class="chat-page">
-    <div class="chat-page__connection" :data-state="connectionState">
-      <span class="chat-page__connection-label" role="status" aria-live="polite">
-        <span class="chat-page__connection-dot" aria-hidden="true" />
-        {{ connectionLabel }}
-      </span>
+    <div class="chat-page__toolbar">
       <UButton
-        v-if="connectionState === 'disconnected'"
-        size="xs"
+        to="/profile/account"
+        icon="i-lucide-arrow-left"
+        size="sm"
         variant="ghost"
         color="neutral"
-        @click="run(() => reconnect())"
+        class="chat-page__back"
       >
-        重新连接
+        返回个人中心
       </UButton>
+      <div class="chat-page__connection" :data-state="connectionState">
+        <span class="chat-page__connection-label" role="status" aria-live="polite">
+          <span class="chat-page__connection-dot" aria-hidden="true" />
+          {{ connectionLabel }}
+        </span>
+        <UButton
+          v-if="connectionState === 'disconnected'"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          @click="run(() => reconnect())"
+        >
+          重新连接
+        </UButton>
+      </div>
     </div>
     <div v-if="error" class="chat-page__alert" role="alert">
       <span class="chat-page__alert-text">{{ error }}</span>
@@ -498,16 +510,15 @@ function onKeydown(event: KeyboardEvent) {
   box-sizing: border-box;
 }
 
-.chat-page__connection {
+.chat-page__toolbar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
   margin-bottom: 10px;
-  padding: 8px 12px;
+  padding: 3px 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--fg-muted);
@@ -515,12 +526,26 @@ function onKeydown(event: KeyboardEvent) {
   font-size: 12px;
 }
 
+.chat-page__back {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.chat-page__connection {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .chat-page__connection-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 10%, var(--surface));
+  white-space: nowrap;
 }
 
 .chat-page__connection-dot {
