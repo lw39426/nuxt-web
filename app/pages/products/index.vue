@@ -30,7 +30,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="bg-canvas min-h-screen pt-4 pb-20">
+  <div class="bg-canvas min-h-screen pt-0 pb-20">
     <ProductCatalogHeader :total-characters="totalCharacters" />
 
     <ProductFilterPanel
@@ -49,7 +49,7 @@ useSeoMeta({
       @retry-brands="retryBrands"
     />
 
-    <div class="bg-canvas pt-4 md:pt-8">
+    <div class="bg-canvas pt-4 md:pt-5">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <ProductCatalogResults
           :series="series"
