@@ -50,6 +50,12 @@ const isCapsule = computed(() => {
   return Boolean(route.meta.forceCapsule) || isScrolled.value;
 });
 const isMobileMenuOpen = ref(false);
+const handleMobileAuth = () => {
+  isMobileMenuOpen.value = false;
+  if (authStore.isAuthenticated) return handleLogout();
+  openAuthModal('login');
+};
+
 const sentinelRef = ref<HTMLElement | null>(null);
 
 // 移动端目录展开时锁滚动，避免面板背后页面跟着滑动
@@ -158,7 +164,7 @@ onUnmounted(() => {
            形态样式统一由 scoped CSS 的 .nav-shell / .is-capsule 声明，
            避免 UnoCSS 同优先级工具类（如 max-w-3xl / max-w-7xl）互相覆盖导致状态错乱。 -->
       <div
-        class="nav-shell w-full flex items-center justify-between px-3 py-2 sm:px-6 md:px-8 md:py-2"
+        class="nav-shell w-full flex items-center justify-between px-6 py-2 sm:px-6 md:px-8 md:py-2"
         :class="{ 'is-capsule': isCapsule }"
       >
         <!-- 内容层 -->
@@ -212,7 +218,7 @@ onUnmounted(() => {
             <button
               v-if="!authStore.isAuthenticated"
               type="button"
-              class="group relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full pl-3 text-sm font-medium text-fg focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)]"
+              class="group relative hidden md:inline-flex h-11 shrink-0 items-center gap-2 rounded-full pl-3 text-sm font-medium text-fg focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)]"
               @click="openAuthModal('login')"
             >
               <span
@@ -261,7 +267,7 @@ onUnmounted(() => {
               </NuxtLink>
               <button
                 type="button"
-                class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/20 md:gap-1.5 md:text-sm"
+                class="hidden md:inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/20 md:gap-1.5 md:text-sm"
                 :disabled="loggingOut"
                 :aria-busy="loggingOut"
                 @click="
@@ -305,19 +311,36 @@ onUnmounted(() => {
         <div
           v-if="isMobileMenuOpen"
           id="mobile-nav-panel"
-          class="mobile-panel absolute top-full left-2 right-2 z-10 mt-1.5 flex flex-col gap-1 overflow-hidden rounded-[20px] border border-line bg-canvas p-3 md:hidden"
+          class="mobile-panel absolute top-full left-2 right-2 z-10 mt-1.5 flex flex-col gap-1 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[20px] border border-line bg-canvas p-3 md:hidden"
         >
           <NuxtLink
             v-for="item in menuItems"
             :key="item.name"
             :to="item.href"
             exact-active-class="bg-surface-muted !text-fg"
-            class="flex h-11 items-center gap-3 rounded-xl px-2 text-[15px] font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+            class="flex h-11 shrink-0 items-center gap-3 rounded-xl px-2 text-[15px] font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
             @click="isMobileMenuOpen = false"
           >
             <div :class="[item.icon, 'h-5 w-5 shrink-0 text-fg-subtle']"></div>
             {{ item.name }}
           </NuxtLink>
+          <div class="mt-1 border-t border-line pt-2">
+            <button
+              type="button"
+              class="flex h-11 w-full items-center gap-3 rounded-xl px-2 text-[15px] font-medium hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
+              :class="authStore.isAuthenticated ? 'text-red-600 dark:text-red-400' : 'text-fg'"
+              :disabled="loggingOut"
+              :aria-busy="loggingOut"
+              @click="handleMobileAuth"
+            >
+              <span
+                class="size-5 shrink-0"
+                :class="authStore.isAuthenticated ? 'i-carbon-logout' : 'i-carbon-login'"
+                aria-hidden="true"
+              />
+              {{ loggingOut ? '正在退出…' : authStore.isAuthenticated ? '退出登录' : '登录' }}
+            </button>
+          </div>
         </div>
       </Transition>
     </nav>

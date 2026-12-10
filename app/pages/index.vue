@@ -81,9 +81,7 @@ const submitSearch = () => {
     <!-- ========== 1. Hero Section ========== -->
     <!-- 移动端：占位 60 + 区块 calc(100svh-60) = 恰好一屏，内容垂直居中；
          桌面保留原布局（h-svh + 顶部 pt-24） -->
-    <section
-      class="relative flex min-h-[calc(100svh_-_60px)] items-center md:h-svh md:min-h-0 md:items-start"
-    >
+    <section class="relative flex min-h-[500px] items-center md:h-svh md:min-h-0 md:items-start">
       <!-- 背景图 -->
       <picture
         class="bg-image-hero absolute -top-[60px] h-[calc(100%_+_60px)] w-full md:-top-20 md:h-full"
