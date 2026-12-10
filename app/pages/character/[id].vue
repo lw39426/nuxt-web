@@ -58,7 +58,20 @@ const currentRegionSlug = computed(() => {
   return ((route.params.id as string) || 'mondstadt').toLowerCase();
 });
 
+const loadedRegionSlug = ref<string | null>(null);
+
 const loadRegionCharacters = async (slug: string) => {
+  loadedRegionSlug.value = null;
+  try {
+    await ensureRegionCharacters(slug);
+  } finally {
+    if (currentRegionSlug.value === slug) {
+      loadedRegionSlug.value = slug;
+    }
+  }
+};
+
+const ensureRegionCharacters = async (slug: string) => {
   // 如果已经有角色数据，就不再请求
   if (
     regions.value[slug] &&
@@ -282,13 +295,18 @@ const regionOptions = computed(() =>
 );
 
 const changeRegion = (value: string | number | boolean | null) => {
-  router.push({ params: { id: String(value) }, query: { char: 0 } });
+  const slug = String(value);
+  router.push({
+    params: { id: slug },
+    query: { char: 0 },
+    replace: slug === currentRegionSlug.value
+  });
 };
 
 const switchCharacter = (index: number) => {
   // Prevent animation if clicking the same character
   if (index === charIndex.value) return;
-  router.push({ query: { ...route.query, character: undefined, char: index } });
+  router.replace({ query: { ...route.query, character: undefined, char: index } });
 };
 
 // --- 循环切换：末尾再前进回到第一个，开头再后退到最后一个 ---
@@ -841,7 +859,11 @@ onBeforeUnmount(() => {
           'character__city--disable': city.disabled
         }"
       >
-        <NuxtLink v-if="!city.disabled" :to="{ params: { id: city.slug }, query: { char: 0 } }">
+        <NuxtLink
+          v-if="!city.disabled"
+          :to="{ params: { id: city.slug }, query: { char: 0 } }"
+          :replace="city.slug === currentRegionSlug"
+        >
           {{ city.name }}
         </NuxtLink>
         <span v-else>{{ city.name }}</span>
@@ -931,8 +953,21 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-else class="relative sm:absolute sm:inset-0 flex items-center text-white/70">
-            暂无角色呢 ^-^
+          <div
+            v-else
+            role="status"
+            class="relative sm:absolute sm:inset-0 flex items-center gap-2 text-white/70"
+          >
+            <template
+              v-if="loadedRegionSlug !== currentRegionSlug || currentRegion.characters.length"
+            >
+              <span
+                aria-hidden="true"
+                class="size-5 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+              ></span>
+              角色加载中…
+            </template>
+            <template v-else>暂无角色呢 ^-^</template>
           </div>
         </Transition>
 
