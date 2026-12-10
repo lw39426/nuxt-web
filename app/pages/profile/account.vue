@@ -6,15 +6,14 @@ import { useUserApi, type UserInfo } from '~/composables/api/user';
 import { useCheckinApi } from '~/composables/api/checkin';
 import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 
-const { getInfo, updateInfo, uploadImage } = useUserApi();
+const { getInfo, updateInfo } = useUserApi();
 
 const toast = useToast();
 const auth = useAuthStore();
-const imageInput = useTemplateRef<HTMLInputElement>('imageInput');
-const uploadTarget = shallowRef<'avatar' | 'bgCover'>('avatar');
-const uploading = shallowRef(false);
-const pendingImage = shallowRef<File>();
-const pendingImageUrl = shallowRef('');
+const { chooseAvatar, uploading } = inject<{
+  chooseAvatar: () => void;
+  uploading: Ref<boolean>;
+}>('profileAvatar')!;
 
 const isLoading = ref(true);
 const isEditing = ref(false);
@@ -195,49 +194,6 @@ const handleCancel = () => {
   isEditing.value = false;
 };
 
-function chooseImage(target: 'avatar' | 'bgCover') {
-  if (uploading.value || isSaving.value) return;
-  uploadTarget.value = target;
-  imageInput.value?.click();
-}
-function discardPendingImage() {
-  pendingImage.value = undefined;
-  if (pendingImageUrl.value) URL.revokeObjectURL(pendingImageUrl.value);
-  pendingImageUrl.value = '';
-}
-async function onImageChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file || uploading.value) return;
-  discardPendingImage();
-  pendingImage.value = file;
-  pendingImageUrl.value = URL.createObjectURL(file);
-}
-async function confirmImageUpload() {
-  const file = pendingImage.value;
-  if (!file || uploading.value) return;
-  const target = uploadTarget.value;
-  uploading.value = true;
-  try {
-    const result = await uploadImage(file, target);
-    const url = target === 'avatar' ? result.avatar : result.bg_cover;
-    if (!url) throw new Error('上传响应未返回图片地址，请刷新资料确认');
-    account.value = { ...account.value, [target === 'avatar' ? 'avatar' : 'cover']: url };
-    if (target === 'avatar' && auth.user) auth.setAuth({ user: { ...auth.user, avatar: url } });
-    toast.add({ title: '图片已更新', color: 'success' });
-  } catch (error) {
-    toast.add({
-      title: error instanceof Error ? error.message : '图片上传失败，请重试',
-      color: 'error'
-    });
-  } finally {
-    uploading.value = false;
-    discardPendingImage();
-  }
-}
-onBeforeUnmount(discardPendingImage);
-
 /** 账号绑定/更换：当前仅提示，待接入各平台绑定流程 */
 const handleBindClick = (_target: string) => {
   toast.add({ title: '账号绑定功能即将开放', color: 'neutral' });
@@ -251,14 +207,6 @@ onMounted(() => {
 
 <template>
   <div class="account-page">
-    <input
-      ref="imageInput"
-      type="file"
-      class="hidden"
-      accept=".jpg,.jpeg,.png,.gif,.bmp,.webp"
-      aria-label="选择资料图片"
-      @change="onImageChange"
-    />
     <PageHeader title="个人资料" subtitle="管理您的账户信息和偏好设置" />
 
     <ProfileLoading v-if="isLoading" class="account-loading" />
@@ -312,10 +260,10 @@ onMounted(() => {
                   class="relative group rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-skin focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-transform duration-200"
                   :disabled="uploading || isSaving"
                   aria-label="更换头像"
-                  @click="chooseImage('avatar')"
+                  @click="chooseAvatar"
                 >
                   <UAvatar
-                    :src="account.avatar || undefined"
+                    :src="auth.user?.avatar || account.avatar || undefined"
                     alt=""
                     class="size-14 overflow-hidden bg-skin-solid ring-4 ring-surface sm:size-28"
                     :ui="{ image: 'object-cover' }"
@@ -558,36 +506,6 @@ onMounted(() => {
         </div>
       </ProfileCard>
     </div>
-
-    <UModal
-      :open="!!pendingImage"
-      title="确认更换资料图片"
-      :description="
-        uploadTarget === 'bgCover' ? '确认后会立即更新个人封面。' : '确认后会立即更新头像。'
-      "
-      :ui="{ content: 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' }"
-      @update:open="(open: boolean) => !open && discardPendingImage()"
-    >
-      <template #body>
-        <img
-          v-if="pendingImageUrl"
-          :src="pendingImageUrl"
-          alt="待上传图片预览"
-          class="max-h-72 w-full rounded-xl object-contain"
-        />
-        <p class="mt-3 text-sm text-fg-muted">{{ pendingImage?.name }}</p>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="soft" :disabled="uploading" @click="discardPendingImage"
-            >取消</UButton
-          >
-          <UButton color="primary" :loading="uploading" @click="confirmImageUpload"
-            >确认并上传</UButton
-          >
-        </div>
-      </template>
-    </UModal>
   </div>
 </template>
 

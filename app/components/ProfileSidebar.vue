@@ -6,12 +6,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   'change-cover': [];
+  'change-avatar': [];
 }>();
 
 const authStore = useAuthStore();
-const toast = useToast();
-const { logout } = useAuth();
-const loggingOut = shallowRef(false);
 const route = useRoute();
 const showSettings = shallowRef(false);
 
@@ -54,65 +52,63 @@ const isActive = (path: string) =>
 const displayName = computed(() => authStore.user?.nickname || authStore.user?.username || '用户');
 const avatarLetter = computed(() => displayName.value.charAt(0).toUpperCase());
 const profileCover = computed(() => authStore.user?.bg_cover || '');
-
-/**
- * 退出登录：调用后端登出接口，随后清空认证态并跳转首页
- */
-const handleLogout = async () => {
-  if (loggingOut.value) return;
-  loggingOut.value = true;
-  try {
-    await logout();
-    authStore.clearAuth();
-    toast.add({ id: 'auth-logout', title: '已退出登录', color: 'success' });
-    await navigateTo('/');
-  } finally {
-    loggingOut.value = false;
-  }
-};
 </script>
 
 <template>
   <div class="flex flex-col h-full">
     <!-- 顶部留出封面展示区域，头像和资料叠放在横幅下方。 -->
     <div class="profile-identity">
-      <button
-        type="button"
+      <div
         class="profile-cover"
         :style="profileCover ? { backgroundImage: `url(${profileCover})` } : undefined"
-        :disabled="props.coverUploading"
-        :aria-busy="props.coverUploading"
-        aria-label="更换个人封面"
-        @click="emit('change-cover')"
       >
         <span class="profile-cover-overlay" aria-hidden="true" />
-        <span class="profile-cover-action">
+        <button
+          type="button"
+          class="profile-cover-action"
+          :disabled="props.coverUploading"
+          :aria-busy="props.coverUploading"
+          aria-label="更换个人封面"
+          @click="emit('change-cover')"
+        >
           <span
             :class="props.coverUploading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-camera'"
             class="w-3.5 h-3.5"
             aria-hidden="true"
           />
           {{ props.coverUploading ? '上传中…' : '更换封面' }}
-        </span>
-      </button>
+        </button>
+      </div>
       <div class="profile-identity-content">
-        <div
-          class="avatar h-11 w-11 lg:h-14 lg:w-14 rounded-full flex items-center justify-center text-canvas font-bold text-xl shrink-0"
+        <button
+          type="button"
+          aria-label="更换头像"
+          class="shrink-0 rounded-full"
+          @click="emit('change-avatar')"
         >
-          <UAvatar
-            :src="authStore.user?.avatar || undefined"
-            :text="avatarLetter"
-            alt=""
-            class="size-full bg-transparent"
-            :ui="{ image: 'object-cover', fallback: 'text-inherit font-bold' }"
-          />
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="font-semibold text-fg text-base truncate">{{ displayName }}</p>
-          <p class="text-xs text-fg-muted mt-0.5 truncate">
+          <span
+            class="avatar h-11 w-11 lg:h-14 lg:w-14 rounded-full flex items-center justify-center text-canvas font-bold text-xl shrink-0"
+          >
+            <UAvatar
+              :src="authStore.user?.avatar || undefined"
+              :text="avatarLetter"
+              alt=""
+              class="size-full bg-transparent"
+              :ui="{ image: 'object-cover', fallback: 'text-inherit font-bold' }"
+            />
+          </span>
+        </button>
+        <NuxtLink
+          to="/profile/account"
+          class="min-w-0 flex-1 py-1"
+          aria-label="进入个人资料"
+          @click="showSettings = false"
+        >
+          <span class="block font-semibold text-fg text-base truncate">{{ displayName }}</span>
+          <span class="block text-xs text-fg-muted mt-0.5 truncate">
             {{ authStore.user?.username ? `@${authStore.user.username}` : '普通会员' }}
-          </p>
-        </div>
+          </span>
+        </NuxtLink>
         <button
           type="button"
           class="settings-toggle lg:hidden"
@@ -130,41 +126,36 @@ const handleLogout = async () => {
       </div>
     </div>
 
-    <!-- 导航菜单：选中态引用皮肤色 -->
-    <nav class="profile-nav flex-1" aria-label="个人中心导航">
-      <NuxtLink
-        v-for="item in menuItems"
-        :key="item.path"
-        :to="item.path"
-        class="nav-item"
-        :class="{ 'nav-item--on': isActive(item.path) }"
-        :aria-current="isActive(item.path) ? 'page' : undefined"
-      >
-        <!-- 选中态指示器 -->
-        <span v-if="isActive(item.path)" class="nav-indicator" />
-        <span :class="[item.icon, 'w-5 h-5 shrink-0']" aria-hidden="true" />
-        {{ item.name }}
-      </NuxtLink>
-    </nav>
+    <div
+      id="profile-settings"
+      class="flex-1 flex-col"
+      :class="showSettings ? 'flex' : 'hidden lg:flex'"
+    >
+      <!-- 导航菜单：选中态引用皮肤色 -->
+      <nav class="profile-nav flex-1" aria-label="个人中心导航">
+        <NuxtLink
+          v-for="item in menuItems"
+          :key="item.path"
+          :to="item.path"
+          class="nav-item"
+          :class="{ 'nav-item--on': isActive(item.path) }"
+          :aria-current="isActive(item.path) ? 'page' : undefined"
+        >
+          <!-- 选中态指示器 -->
+          <span v-if="isActive(item.path)" class="nav-indicator" />
+          <span :class="[item.icon, 'w-5 h-5 shrink-0']" aria-hidden="true" />
+          {{ item.name }}
+        </NuxtLink>
+      </nav>
 
-    <div id="profile-settings" :class="showSettings ? 'block' : 'hidden lg:block'">
-      <!-- 底部帮助与退出 -->
-      <div class="profile-footer space-y-1">
+      <!-- 底部帮助 -->
+      <div class="profile-footer">
         <NuxtLink
           class="flex items-center gap-3 px-4 h-11 rounded-xl text-xs text-fg-subtle hover:text-fg-muted transition-colors"
         >
           <span class="i-carbon-help w-4 h-4" />
           帮助与反馈
         </NuxtLink>
-        <button
-          class="flex items-center gap-3 px-4 h-11 rounded-xl text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 w-full transition-colors"
-          :disabled="loggingOut"
-          :aria-busy="loggingOut"
-          @click="handleLogout"
-        >
-          <span class="i-carbon-logout w-5 h-5" />
-          {{ loggingOut ? '正在退出…' : '退出登录' }}
-        </button>
       </div>
     </div>
   </div>
@@ -172,7 +163,7 @@ const handleLogout = async () => {
 
 <style scoped>
 .profile-nav {
-  padding: 0 0.75rem;
+  padding: 0.75rem;
 }
 .nav-item + .nav-item {
   margin-top: 0.25rem;
@@ -201,7 +192,7 @@ const handleLogout = async () => {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.375rem;
-    padding: 0 0.75rem 0.75rem;
+    padding: 0.75rem;
   }
   .profile-nav .nav-item {
     flex-direction: column;
@@ -229,7 +220,6 @@ const handleLogout = async () => {
   display: flex;
   align-items: flex-end;
   min-height: 10rem;
-  margin-bottom: 0.75rem;
   padding: 5.5rem 1rem 1rem;
 }
 .profile-cover {
@@ -242,12 +232,15 @@ const handleLogout = async () => {
   background-color: var(--skin-chip-bg);
   background-size: cover;
   background-position: center;
+}
+.profile-cover-action,
+.profile-identity-content button {
   cursor: pointer;
 }
-.profile-cover:disabled {
+.profile-cover-action:disabled {
   cursor: wait;
 }
-.profile-cover:focus-visible {
+.profile-cover-action:focus-visible {
   outline: 2px solid var(--skin-accent);
   outline-offset: -3px;
 }
@@ -277,7 +270,7 @@ const handleLogout = async () => {
   color: var(--fg-muted);
   font-size: 0.6875rem;
 }
-.profile-cover:hover .profile-cover-action {
+.profile-cover-action:hover {
   color: var(--skin-ink-strong);
   border-color: var(--skin-chip-border);
 }
@@ -287,7 +280,6 @@ const handleLogout = async () => {
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  pointer-events: none;
 }
 
 /* 菜单项：圆角胶囊，默认弱化文字 */

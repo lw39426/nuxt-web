@@ -43,7 +43,7 @@ const tools = [
 <template>
   <div>
     <PageHeader title="实用工具" subtitle="查找、比较与探索，让喜欢的内容更容易发现" class="mt-2" />
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
       <NuxtLink
         v-for="tool in tools"
         :key="tool.to"

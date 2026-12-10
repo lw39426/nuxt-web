@@ -16,11 +16,9 @@
 
     <!-- Floating Menu悬浮菜单 -->
     <ClientOnly>
-      <div :class="{ 'profile-mobile-utility': $route.path.startsWith('/profile') }">
-        <AppFloatingMenu v-if="!$route.meta.hideFloatingMenu" />
-        <!-- 回到顶部：独立半圆图标按钮，位于悬浮菜单下方 -->
-        <AppBackToTop v-if="!$route.meta.hideFloatingMenu" />
-      </div>
+      <AppFloatingMenu v-if="!$route.meta.hideFloatingMenu" />
+      <!-- 回到顶部：独立半圆图标按钮，位于悬浮菜单下方 -->
+      <AppBackToTop v-if="!$route.meta.hideFloatingMenu" />
     </ClientOnly>
 
     <!-- 全局悬浮对比栏（加入对比角色后出现） -->
