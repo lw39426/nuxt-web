@@ -11,7 +11,14 @@ const placeholderImage = '/images/blog-cover-placeholder.webp';
  */
 type CarouselItem = Pick<
   Banner,
-  'id' | 'title' | 'description' | 'image_url' | 'link_type' | 'link_target' | 'created_at'
+  | 'id'
+  | 'title'
+  | 'description'
+  | 'image_url'
+  | 'link_type'
+  | 'link_target'
+  | 'created_at'
+  | 'placement_key'
 >;
 
 const props = withDefaults(
@@ -26,6 +33,17 @@ const props = withDefaults(
   { size: 'hero', headingTag: 'h1' }
 );
 const emit = defineEmits<{ retry: [] }>();
+const route = useRoute();
+const { $trackAnalytics } = useNuxtApp();
+const exposed = new Set<number>();
+let moduleExposed = false;
+watch(
+  () => route.fullPath,
+  () => {
+    exposed.clear();
+    moduleExposed = false;
+  }
+);
 
 /** 跳转链接：空串表示不可跳转（link_type=NONE 或未配 link_target），模板据此降级为静态容器 */
 const postLink = (post: CarouselItem): string => {
@@ -46,6 +64,29 @@ const {
   onPointerDown,
   onClickCapture
 } = useStackedCarousel(() => props.posts.length);
+
+const activeId = computed(() => props.posts[index.value]?.id);
+function trackCarousel(type: 'click' | 'expose', post: CarouselItem) {
+  const placement = post.placement_key;
+  if (!placement) return;
+  if (type === 'click' || !moduleExposed) {
+    $trackAnalytics?.(type, `module_${type}`, { module_id: placement });
+    if (type === 'expose') moduleExposed = true;
+  }
+  if (type === 'expose' && exposed.has(post.id)) return;
+  if (type === 'expose') exposed.add(post.id);
+  $trackAnalytics?.(type, `banner_${type}`, { banner_id: post.id, placement_key: placement });
+}
+
+useAnalyticsVisibility(
+  containerRef,
+  activeId,
+  () => route.fullPath,
+  (id) => {
+    const post = props.posts[index.value];
+    if (post?.id === id) trackCarousel('expose', post);
+  }
+);
 
 // 按循环距离确定左右层级。只有两张时，额外显示同一张侧卡的左侧预览。
 const visibleSlides = computed(() =>
@@ -171,6 +212,7 @@ const visibleSlides = computed(() =>
           class="absolute inset-0"
           :tabindex="slide.offset === 0 ? undefined : -1"
           :aria-hidden="slide.offset !== 0"
+          @click="slide.offset === 0 && postLink(slide.post) && trackCarousel('click', slide.post)"
         >
           <!-- 底层背景图 -->
           <UiImage

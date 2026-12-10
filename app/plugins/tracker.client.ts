@@ -68,6 +68,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   // -------- Auto PV (page_view) --------
   const router = useRouter()
   let lastUrl: string | undefined
+  let analyticsViewId: string | undefined
+  watch(
+    () => router.currentRoute.value.fullPath,
+    () => {
+      analyticsViewId = undefined
+    },
+    { flush: 'sync' }
+  )
 
   const trackPageView = () => {
     if (!enabled) return
@@ -80,7 +88,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       referrer,
       params: {
         path: router.currentRoute.value.fullPath,
-        title: document.title
+        title: document.title,
+        analytics_features: ['/', '/blog'].includes(router.currentRoute.value.path)
+          ? ['banner', 'module']
+          : []
       }
     })
     lastUrl = url
@@ -205,9 +216,23 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     })
   }
 
+  const trackAnalytics = (
+    type: 'click' | 'expose' | 'custom',
+    eventName: string,
+    params: EventParams
+  ) => {
+    if (!enabled) return
+    analyticsViewId ??= globalThis.crypto?.randomUUID?.()
+    tracker.track(type, {
+      event_name: eventName,
+      params: { ...params, ...(analyticsViewId ? { analytics_view_id: analyticsViewId } : {}) }
+    })
+  }
+
   return {
     provide: {
-      track: $track
+      track: $track,
+      trackAnalytics
     }
   }
 })
