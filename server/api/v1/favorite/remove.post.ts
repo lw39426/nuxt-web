@@ -1,18 +1,23 @@
 /**
  * 移除收藏接口
  * POST /api/v1/favorite/remove
- * 请求体: { item_type: string, item_id: number }
- * 需要鉴权；写操作仅代理 Flask，不允许 Mock 降级
+ * 请求体: { favorite_ids: number[] }
+ * Mock 模式由中间件统一拦截
  */
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
 
-  if (!body?.item_type || !body?.item_id) {
+  const favoriteIds: unknown = body?.favorite_ids
+  if (
+    !Array.isArray(favoriteIds) ||
+    !favoriteIds.length ||
+    !favoriteIds.every((id) => Number.isSafeInteger(id) && id > 0)
+  ) {
     throw createError({
       statusCode: 400,
-      statusMessage: '收藏类型和ID不能为空'
+      message: '收藏记录 ID 列表无效'
     })
   }
 
-  return proxyOnly<null>(event, '/favorite/remove', { body })
+  return proxyOnly(event, '/favorite/remove', { body: { favorite_ids: favoriteIds } })
 })

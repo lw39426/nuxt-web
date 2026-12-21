@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { formatPriceFromCent } from '~/utils/format';
 import PageHeader from '~/components/ui/PageHeader.vue';
 import { useFavoriteApi } from '~/composables/api/favorite';
 import type { FavoriteItem } from '~/composables/api/favorite';
 import { useFavoriteStore } from '~/stores/favorite';
 
-const { list, remove } = useFavoriteApi();
+const { listPages, remove } = useFavoriteApi();
 const favoriteStore = useFavoriteStore();
 /** 价格展示开关：关闭时隐藏收藏商品价格 */
 const { priceEnabled } = usePriceSwitch();
@@ -21,12 +22,19 @@ const displayItems = computed(() =>
   activeTab.value === 'product' ? productFavorites.value : articleFavorites.value
 );
 
+function favoritePrice(item: FavoriteItem) {
+  if (item.item_type !== 'product' || !item.item_detail) return '';
+  const { price, sale_price: sale } = item.item_detail;
+  return formatPriceFromCent(sale && sale > 0 && sale < price ? sale : price);
+}
+
 const loadFavorites = async () => {
   isLoading.value = true;
   error.value = false;
   try {
-    const data = await list();
-    favorites.value = data?.favorites || [];
+    const records: FavoriteItem[] = [];
+    for await (const page of listPages()) records.push(...page);
+    favorites.value = records;
   } catch {
     error.value = true;
   } finally {
@@ -34,18 +42,21 @@ const loadFavorites = async () => {
   }
 };
 
-/** 取消收藏：接口的 item_id 是商品/文章 ID（非收藏记录 ID），见接口文档「收藏模块」 */
 const handleRemove = async (item: FavoriteItem) => {
   try {
-    await remove({ item_id: item.item_id, item_type: activeTab.value });
+    const { removed_count } = await remove({ favorite_ids: [item.id] });
+    if (!removed_count) {
+      favoriteStore.invalidate();
+      await loadFavorites();
+      return;
+    }
     favorites.value = favorites.value.filter((f) => f.id !== item.id);
     // 同步全局缓存：返回列表/详情页时收藏态立即一致，无需重新查询
-    favoriteStore.markRemoved(activeTab.value, item.item_id);
+    if (item.item_code) favoriteStore.markRemoved(item.item_type, item.item_code);
     const toast = useToast();
     toast.add({ id: 'fav-remove-success', title: '已取消收藏', color: 'success' });
   } catch {
-    const toast = useToast();
-    toast.add({ id: 'fav-remove-error', title: '操作失败', color: 'error' });
+    // 只读提醒及接口错误由 useApi 统一处理。
   }
 };
 
@@ -190,8 +201,8 @@ onMounted(loadFavorites);
           >
             {{ item.item_title }}
           </p>
-          <p v-if="priceEnabled" class="text-lg font-bold text-fg mt-2">
-            ¥{{ item.price || '0.00' }}
+          <p v-if="priceEnabled && item.item_detail" class="text-lg font-bold text-fg mt-2">
+            {{ favoritePrice(item) }}
           </p>
         </div>
       </div>

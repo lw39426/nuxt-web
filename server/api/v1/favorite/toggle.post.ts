@@ -1,18 +1,22 @@
 /**
  * 收藏/取消收藏接口（切换）
  * POST /api/v1/favorite/toggle
- * 请求体: { item_type: 'product' | 'article', item_id: number }
- * 需要鉴权；写操作仅代理 Flask，不允许 Mock 降级
+ * 请求体: { item_type: 'product' | 'article', item_code: string }
+ * Mock 模式由中间件统一拦截
  */
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
 
-  if (!body?.item_type || !body?.item_id) {
+  const itemType = body?.item_type
+  const itemCode = typeof body?.item_code === 'string' ? body.item_code.trim() : ''
+  if ((itemType !== 'product' && itemType !== 'article') || !itemCode) {
     throw createError({
       statusCode: 400,
-      statusMessage: '收藏类型和ID不能为空'
+      message: '收藏类型或业务码无效'
     })
   }
 
-  return proxyOnly<{ is_favorited: boolean }>(event, '/favorite/toggle', { body })
+  return proxyOnly(event, '/favorite/toggle', {
+    body: { item_type: itemType, item_code: itemCode }
+  })
 })

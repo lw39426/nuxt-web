@@ -130,8 +130,6 @@
 
 <script setup lang="ts">
 import type { Product } from '~/types/product';
-import { useAuthStore } from '~/stores/auth';
-import { useUiStore } from '~/stores/ui';
 import { useFavoriteStore } from '~/stores/favorite';
 import { useCompareStore } from '~/stores/compare';
 import { formatPriceFromCent } from '~/utils/format';
@@ -141,8 +139,6 @@ const props = defineProps<{
   product: Product;
 }>();
 
-const authStore = useAuthStore();
-const uiStore = useUiStore();
 // 收藏态统一走全局缓存 store：N 张卡片共享 1 次全量拉取，卡片自身 0 查询请求
 const favoriteStore = useFavoriteStore();
 const compareStore = useCompareStore();
@@ -160,12 +156,11 @@ const toast = import.meta.client ? useToast() : null;
 const route = useRoute();
 const isComparePage = computed(() => route.path === '/compare');
 
-/** 收藏接口仍使用数字 item_id；新商品契约不保证下发时禁用收藏 */
-const favoriteItemId = computed(() => props.product.id);
+const favoriteCode = computed(() => props.product.code);
 
 /** 收藏态：从全局缓存 Set 读取（内存匹配，0 网络请求），跨页自动同步 */
 const isFavorite = computed(() =>
-  favoriteItemId.value != null ? favoriteStore.has('product', favoriteItemId.value) : false
+  favoriteCode.value ? favoriteStore.has('product', favoriteCode.value) : false
 );
 
 /** 是否已在对比栏 */
@@ -195,17 +190,13 @@ onMounted(() => {
   });
 });
 
-/** 收藏 / 取消收藏：未登录唤起登录弹窗；乐观更新与失败回滚均在 store 内完成 */
+/** 收藏 / 取消收藏：权限检查和乐观更新由收藏 store 统一处理 */
 const toggleFavorite = async () => {
-  if (!authStore.isAuthenticated) {
-    uiStore.openAuthModal('login');
-    return;
-  }
-  if (favoritePending.value || favoriteItemId.value == null) return;
+  if (favoritePending.value || !favoriteCode.value) return;
   favoritePending.value = true;
   try {
     // store 内部：先改本地 Set（UI 立即反馈）→ 请求 → 成功按后端回正 / 失败回滚
-    await favoriteStore.toggle('product', favoriteItemId.value);
+    await favoriteStore.toggle('product', favoriteCode.value);
   } catch {
     // 失败提示由 useApi 全局 toast 兜底，本地状态已在 store 内回滚
   } finally {

@@ -337,8 +337,6 @@
 import type { Product, ProductBrand, ProductTag } from '~/types/product';
 import { useProductApi } from '~/composables/api/product';
 import { useProducts } from '~/composables/useProducts';
-import { useAuthStore } from '~/stores/auth';
-import { useUiStore } from '~/stores/ui';
 import { useFavoriteStore } from '~/stores/favorite';
 import { formatPriceFromCent, formatDate } from '~/utils/format';
 
@@ -397,8 +395,6 @@ const productIdentifier = computed(() => String(route.params.id ?? '').trim());
 const { getDetail, related } = useProductApi();
 const { getProductByIdentifier, loadProducts } = useProducts();
 
-const authStore = useAuthStore();
-const uiStore = useUiStore();
 // 收藏态统一走全局缓存 store，与列表卡片跨页同步
 const favoriteStore = useFavoriteStore();
 const favoritePending = ref(false);
@@ -638,19 +634,14 @@ const metaRows = computed(() => {
   ].filter((row) => row.value);
 });
 
-/** 收藏 / 取消收藏：未登录唤起登录弹窗；乐观更新与失败回滚均在 store 内完成 */
+/** 收藏 / 取消收藏：权限检查和乐观更新由收藏 store 统一处理 */
 const toggleFavorite = async () => {
-  if (!authStore.isAuthenticated) {
-    uiStore.openAuthModal('login');
-    return;
-  }
-  if (!product.value || favoritePending.value) return;
-  const itemId = product.value.id;
-  if (itemId == null) return;
+  const itemCode = product.value?.code;
+  if (!itemCode || favoritePending.value) return;
   favoritePending.value = true;
   try {
     // store 内部：先改本地 Set（UI 立即反馈）→ 请求 → 成功按后端回正 / 失败回滚
-    await favoriteStore.toggle('product', itemId);
+    await favoriteStore.toggle('product', itemCode);
   } catch {
     // 失败提示由 useApi 全局 toast 兜底，本地状态已在 store 内回滚
   } finally {
@@ -733,7 +724,7 @@ useHead(() => ({
 
 /** 收藏态：从全局缓存 Set 读取（内存匹配，0 网络请求），跨页自动同步 */
 const isFavorite = computed(() =>
-  product.value?.id != null ? favoriteStore.has('product', product.value.id) : false
+  product.value?.code ? favoriteStore.has('product', product.value.code) : false
 );
 
 /** 挂载后触发评分条动画与收藏缓存预热 */
