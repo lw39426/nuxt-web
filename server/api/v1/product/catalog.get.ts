@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import type { Product } from '~/types/product'
 import { getMockStoreCategories, getSeriesProductsByCategoryId } from '../../../utils/mockStoreData'
-import { normalizeProductList } from '../../../utils/product'
+import { getProductCode, normalizeProductList } from '../../../utils/product'
 
 const CATALOG_PAGE_SIZE = 200
 
@@ -80,7 +80,7 @@ async function fetchBackendProducts(event: H3Event) {
   return [first, ...rest]
     .flatMap((response) => (Array.isArray(response.data?.products) ? response.data.products : []))
     .filter((product) => {
-      const key = String(product.code || product.id || '')
+      const key = getProductCode(product) || String(product.id || '')
       if (!key) return true
       if (seen.has(key)) return false
       seen.add(key)

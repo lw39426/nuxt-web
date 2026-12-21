@@ -1,3 +1,5 @@
+import { getProductCode } from '../../utils/product'
+
 /**
  * Sitemap 动态 URL 数据源
  * GET /api/__sitemap__/urls
@@ -61,7 +63,7 @@ export default defineSitemapEventHandler(async (event) => {
 
     const list = res?.data?.products || []
     for (const item of list) {
-      const code = String(item?.code || item?.id || '').trim()
+      const code = getProductCode(item) || String(item?.id || '').trim()
       if (!code) continue
       productUrls.push({
         loc: `/products/${code}`,

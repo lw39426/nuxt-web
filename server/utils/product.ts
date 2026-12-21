@@ -1,5 +1,10 @@
 import type { Product, ProductBrand } from '~/types/product'
 
+export function getProductCode(raw: { product_code?: unknown; code?: unknown } | null | undefined) {
+  const productCode = typeof raw?.product_code === 'string' ? raw.product_code.trim() : ''
+  return productCode || (typeof raw?.code === 'string' ? raw.code.trim() : '')
+}
+
 /** 品牌字段归一化：兼容字符串 / 对象 / null 三种历史形态 */
 export function normalizeProductBrand(raw: unknown): ProductBrand | null {
   if (!raw) return null
@@ -23,7 +28,7 @@ export function normalizeProductBrand(raw: unknown): ProductBrand | null {
 /**
  * 商品对象规范化：适配 Flask 接口的 snake_case 与前端 Product 契约
  *
- * 后端契约（2026-10）：不保证下发 id，业务标识统一使用 code；
+ * Flask 返回 product_code，归一化为前端的 code。旧接口和 Mock 仍可提供 code。
  * brand 为 { code, name, logo } | null；price / salePrice 单位为分。
  * 旧接口仍可能返回字符串 brand 与数字 id，此处做兼容归一化。
  */
@@ -32,7 +37,7 @@ export function normalizeProduct(raw: Record<string, any>): Product {
   const image = raw?.main_image || raw?.image || ''
   return {
     ...(id != null ? { id: Number(id) } : {}),
-    code: raw?.code || (id != null ? `prd_${id}` : ''),
+    code: getProductCode(raw) || (id != null ? `prd_${id}` : ''),
     name: raw?.name || raw?.title || '',
     description: raw?.description || '',
     price: Number(raw?.price) || 0,

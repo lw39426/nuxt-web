@@ -38,6 +38,7 @@ describe('normalizeProduct', () => {
     })
 
     expect(product.id).toBe(25)
+    expect(product.code).toBe('prd_25')
     expect(product.brand).toEqual({ code: '', name: '测试品牌', logo: '' })
     expect(product.salePrice).toBe(6999)
     expect(product.favorite_count).toBe(0)
@@ -45,7 +46,7 @@ describe('normalizeProduct', () => {
 
   it('新契约缺少 id 与 favorite_count 时不生成字段', () => {
     const product = normalizeProduct({
-      code: 'prd_26',
+      product_code: 'prd_26',
       name: '测试商品',
       price: 7999,
       salePrice: 6999,
@@ -53,10 +54,16 @@ describe('normalizeProduct', () => {
     })
 
     expect(product).not.toHaveProperty('id')
+    expect(product).not.toHaveProperty('product_code')
+    expect(product.code).toBe('prd_26')
     expect(product).not.toHaveProperty('favorite_count')
     expect(product.brand).toBeNull()
     expect(product.price).toBe(7999)
     expect(product.salePrice).toBe(6999)
+  })
+
+  it('同时存在新旧字段时优先使用 product_code', () => {
+    expect(normalizeProduct({ product_code: 'current', code: 'legacy' }).code).toBe('current')
   })
 
   it('透传创建时间、更新时间与分类名称', () => {
