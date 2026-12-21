@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import { useOrderApi } from '~/composables/api/order';
 import type { OrderBrief, OrderStatus } from '~/composables/api/order';
 
+const uiStore = useUiStore();
 const { list } = useOrderApi();
 
 const isLoading = ref(true);
@@ -204,8 +206,19 @@ onMounted(loadOrders);
           </span>
           <div class="flex items-center gap-2">
             <UButton color="gray" variant="ghost" size="xs">查看详情</UButton>
-            <UButton v-if="order.status === 0" color="primary" size="xs">去支付</UButton>
-            <UButton v-if="order.status === 3" color="gray" variant="outline" size="xs"
+            <UButton
+              v-if="order.status === 0"
+              color="primary"
+              size="xs"
+              @click="uiStore.blockMockWrite()"
+              >去支付</UButton
+            >
+            <UButton
+              v-if="order.status === 3"
+              color="gray"
+              variant="outline"
+              size="xs"
+              @click="uiStore.blockMockWrite()"
               >再次购买</UButton
             >
           </div>

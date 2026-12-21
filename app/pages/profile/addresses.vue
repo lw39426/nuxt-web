@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import PageHeader from '~/components/ui/PageHeader.vue';
 import { useAddressApi } from '~/composables/api/address';
 import type { Address, AddressPayload } from '~/composables/api/address';
 
+const uiStore = useUiStore();
 const { list, remove, setDefault } = useAddressApi();
 
 const isLoading = ref(true);
@@ -32,12 +34,14 @@ const loadAddresses = async () => {
 };
 
 const openCreateModal = () => {
+  if (uiStore.blockMockWrite()) return;
   editingAddress.value = null;
   form.value = { recipient_name: '', phone: '', address_line: '', is_default: false };
   showModal.value = true;
 };
 
 const openEditModal = (address: Address) => {
+  if (uiStore.blockMockWrite()) return;
   editingAddress.value = address;
   form.value = {
     recipient_name: address.recipient_name,
@@ -49,6 +53,7 @@ const openEditModal = (address: Address) => {
 };
 
 const handleDelete = async (id: number) => {
+  if (uiStore.blockMockWrite()) return;
   if (!confirm('确定删除该地址？')) return;
   try {
     await remove(id);
@@ -66,8 +71,7 @@ const handleSetDefault = async (id: number) => {
     await setDefault(id);
     await loadAddresses();
   } catch {
-    const toast = useToast();
-    toast.add({ id: 'address-default-error', title: '设置失败', color: 'error' });
+    // 只读提醒及接口错误由 useApi 统一处理。
   }
 };
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import PageHeader from '~/components/ui/PageHeader.vue';
 interface Comment {
   id: number;
@@ -10,6 +11,7 @@ interface Comment {
   status: 'pending' | 'published';
 }
 
+const uiStore = useUiStore();
 const isLoading = ref(true);
 const error = ref(false);
 const activeTab = ref<'pending' | 'published'>('published');
@@ -219,7 +221,9 @@ onMounted(loadComments);
             class="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-4 py-3"
           >
             <p class="text-sm text-fg-muted">您还没有评价此商品，快去分享您的使用体验吧</p>
-            <UButton color="primary" size="sm" class="shrink-0">去评价</UButton>
+            <UButton color="primary" size="sm" class="shrink-0" @click="uiStore.blockMockWrite()"
+              >去评价</UButton
+            >
           </div>
         </div>
 
@@ -228,8 +232,22 @@ onMounted(loadComments);
           v-if="comment.status === 'published'"
           class="mt-4 pt-3 border-t border-line flex items-center justify-end gap-1"
         >
-          <UButton color="neutral" variant="ghost" size="xs" icon="i-carbon-edit">编辑</UButton>
-          <UButton color="error" variant="ghost" size="xs" icon="i-carbon-trash-can">删除</UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            icon="i-carbon-edit"
+            @click="uiStore.blockMockWrite()"
+            >编辑</UButton
+          >
+          <UButton
+            color="error"
+            variant="ghost"
+            size="xs"
+            icon="i-carbon-trash-can"
+            @click="uiStore.blockMockWrite()"
+            >删除</UButton
+          >
         </div>
       </div>
     </div>

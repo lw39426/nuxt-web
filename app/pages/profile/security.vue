@@ -34,6 +34,7 @@ const passwordErrors = computed(() => ({
 
 /** 校验密码输入，仅在接口提交成功或失败时显示全局提示。 */
 async function savePassword() {
+  if (ui.blockMockWrite()) return;
   if (saving.value) return;
   touched.oldPassword = touched.newPassword = touched.confirm = true;
   if (Object.values(passwordErrors.value).some(Boolean)) return;

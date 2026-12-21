@@ -1,3 +1,10 @@
+import {
+  AUTH_COOKIES,
+  MOCK_COOKIE,
+  MOCK_HEADER,
+  MOCK_ON,
+  resolveMockMode
+} from '../../shared/mockMode'
 import type { H3Event } from 'h3'
 
 /** 统一响应结构，与 Flask 后端及前端 useApi 约定保持一致 */
@@ -30,7 +37,7 @@ export function resolveAuthToken(event: H3Event): string | null {
   if (authHeader) {
     return authHeader.replace(/^Bearer\s+/i, '')
   }
-  return getCookie(event, 'auth_token') || null
+  return getCookie(event, AUTH_COOKIES.token) || null
 }
 
 /**
@@ -68,11 +75,22 @@ function buildForwardHeaders(event: H3Event, forwardCookie: boolean): Record<str
 }
 
 /**
- * 判断当前是否处于强制 Mock 模式
- * NUXT_PUBLIC_USE_MOCK=true 时不发起任何 Flask 请求
+ * 判断当前请求是否使用 Mock 模式
+ *
+ * 优先级：环境变量 NUXT_PUBLIC_USE_MOCK=true > 开发环境下的 URL / 请求头 / Cookie 开关。
+ * URL 开关仅开发环境生效，避免生产构建通过 ?mock=1 伪造登录与数据。
+ *
+ * @param event 当前请求上下文；用于读取 ?mock=1、x-mock-mode 与 mock_mode Cookie
  */
-export function isMockMode(): boolean {
-  return useRuntimeConfig().public.useMock === true
+export function isMockMode(event?: H3Event): boolean {
+  const forced = useRuntimeConfig().public.useMock === true
+  if (forced || !import.meta.dev || !event) return forced
+  const query = getQuery(event).mock
+  // 只能通过页面切换退出演示，单次写请求不能用 ?mock=0 绕过只读限制。
+  const flag =
+    getHeader(event, MOCK_HEADER) === MOCK_ON || getCookie(event, MOCK_COOKIE) === MOCK_ON
+  if (flag && event.method !== 'GET') return true
+  return resolveMockMode(forced, import.meta.dev, query, flag)
 }
 
 /**
@@ -131,8 +149,8 @@ export async function withMockFallback<T>(
     return { code: 200, message: 'success', data: await mock() }
   }
 
-  if (isMockMode()) {
-    return buildMock('USE_MOCK=true')
+  if (isMockMode(event)) {
+    return buildMock('Mock 开关开启')
   }
 
   try {
@@ -199,9 +217,9 @@ export async function withMockOrProxy<T>(
   mock: () => T | Promise<T>,
   options: ProxyOptions = {}
 ): Promise<BffResponse<T>> {
-  if (isMockMode()) {
+  if (isMockMode(event)) {
     if (import.meta.dev) {
-      console.info(`[BFF] ${path} 使用 Mock 数据（USE_MOCK=true）`)
+      console.info(`[BFF] ${path} 使用 Mock 数据（Mock 开关开启）`)
     }
     setResponseHeader(event, 'X-Data-Source', 'mock')
     return { code: 200, message: 'success', data: await mock() }

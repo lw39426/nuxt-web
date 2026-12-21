@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const isProd = process.env.NODE_ENV === 'production'
+const pageCacheControl = isProd ? 'private, no-cache' : 'no-store'
 const apiSecretBase = process.env.NUXT_API_SECRET_BASE || 'http://127.0.0.1:5050/api/v1'
 
 function envNumber(key: string, fallback: number): number {
@@ -159,10 +160,8 @@ export default defineNuxtConfig({
       chatSocketOrigin: process.env.NUXT_PUBLIC_CHAT_SOCKET_ORIGIN || '',
       // 站点正式域名（供客户端读取，与 site.url 保持同源）
       siteUrl,
-      // 是否启用 Mock 模式（true=强制 Mock，false=优先调 Flask 并在失败时降级）
-      useMock: process.env.NUXT_PUBLIC_USE_MOCK
-        ? process.env.NUXT_PUBLIC_USE_MOCK === 'true'
-        : true,
+      // 仅显式配置 true 时强制启用演示模式，私有数据不自动降级。
+      useMock: process.env.NUXT_PUBLIC_USE_MOCK === 'true',
       tracker: {
         enabled: trackerEnabled,
         appId: process.env.NUXT_PUBLIC_TRACKER_APP_ID || 'nuxtweb',
@@ -204,13 +203,10 @@ export default defineNuxtConfig({
     '/hero02-desktop-v1.webp': {
       headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
     },
-    // 静态图片资源：长缓存（图片内容一经发布不再变更）
-    '/products/**': {
-      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
-    },
-    '/articles/**': {
-      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
-    },
+    // 商品和文章是动态页面，生产环境仅允许浏览器保存并逐次验证，开发环境禁用缓存。
+    '/products/**': { headers: { 'Cache-Control': pageCacheControl } },
+    '/blog/**': { headers: { 'Cache-Control': pageCacheControl } },
+    '/articles/**': { headers: { 'Cache-Control': pageCacheControl } },
     '/images/**': {
       headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
     },
@@ -219,11 +215,11 @@ export default defineNuxtConfig({
     },
     // 首页聚合数据：1 分钟 SWR 缓存，降低后端压力并加速返回
     '/api/v1/home/data': {
-      cache: { maxAge: 60, staleMaxAge: 600, swr: true }
+      cache: isProd ? { maxAge: 60, staleMaxAge: 600, swr: true } : false
     },
     // 价格开关：30 秒 SWR 缓存，兼顾生效及时性与后端压力
     '/api/v1/site/price-switch': {
-      cache: { maxAge: 30, staleMaxAge: 300, swr: true }
+      cache: isProd ? { maxAge: 30, staleMaxAge: 300, swr: true } : false
     },
     // 私有页面：禁止搜索引擎索引（X-Robots-Tag + meta robots）
     // 等价于输出 <meta name="robots" content="noindex, nofollow"> 和 X-Robots-Tag 响应头

@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [vue()],
   // 顶层 define：强制 import.meta.client=true，让 store/useApi 进入客户端分支
   define: {
+    'import.meta.dev': 'true',
     'import.meta.client': 'true',
     'import.meta.server': 'false'
   },

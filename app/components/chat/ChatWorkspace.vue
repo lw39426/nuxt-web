@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import type { ChatParticipant } from '~/types/chat';
 import {
   CHAT_MISSING,
@@ -13,6 +14,7 @@ import ChatAvatar from './ChatAvatar.vue';
 import ChatRoomList from './ChatRoomList.vue';
 import ChatUserPanel from './ChatUserPanel.vue';
 
+const uiStore = useUiStore();
 const chat = useChatSession();
 const {
   rooms,
@@ -165,6 +167,7 @@ function scrollToBottom() {
 }
 /** 通过同一发送条件保护按钮与回车入口，仅在发送被接受后清空草稿。 */
 function sendMessage() {
+  if (uiStore.blockMockWrite()) return;
   if (!canSend.value) return;
   if (send(draft.value)) draft.value = '';
 }

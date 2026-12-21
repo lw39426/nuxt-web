@@ -268,6 +268,7 @@
 </template>
 
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { Chat } from '@ai-sdk/vue';
 import type { UIMessage } from 'ai';
@@ -291,6 +292,7 @@ interface PersistedSession {
   messages: PersistedMessage[];
 }
 
+const uiStore = useUiStore();
 const STORAGE_KEY = 'ai-companion-sessions-v1';
 const MAX_SESSIONS = 3;
 
@@ -505,6 +507,7 @@ const retryLastMessage = async () => {
     return;
   }
 
+  if (uiStore.blockMockWrite()) return;
   const userMessages = chat.messages.filter((m) => m.role === 'user');
   if (userMessages.length === 0) return;
 
@@ -525,6 +528,7 @@ const handleSubmit = (e?: Event) => {
   e?.preventDefault();
   if (!input.value.trim() || isLoading.value) return;
 
+  if (uiStore.blockMockWrite()) return;
   chat.sendMessage({ text: input.value.trim() });
   input.value = '';
   nextTick(() => adjustTextareaHeight());

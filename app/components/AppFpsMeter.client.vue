@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import { useMockMode } from '~/composables/useMockMode';
+import { useUiStore } from '~/stores/ui';
+
+const { enabled, forced } = useMockMode();
+const ui = useUiStore();
+const mode = computed(() => {
+  if (enabled.value) return forced.value ? 'MOCK · 强制' : 'MOCK · 只读';
+  return ui.fallbackPaths.length ? 'API · 部分降级' : 'API';
+});
+
 /**
  * 右上角实时 FPS 显示面板（仅开发环境挂载）。
  *
@@ -53,9 +63,18 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="fixed top-2 right-2 z-[9999] pointer-events-none select-none rounded-md bg-black/70 px-2 py-1 font-mono text-xs leading-none tabular-nums"
+    class="fixed top-2 right-2 z-[9999] pointer-events-none select-none flex items-center gap-1 font-mono text-xs leading-none tabular-nums"
     aria-hidden="true"
   >
-    <span ref="fpsTextRef" style="color: #4ade80">-- FPS</span>
+    <span
+      class="rounded-md bg-black/70 px-2 py-1"
+      :class="
+        enabled ? 'text-sky-300' : ui.fallbackPaths.length ? 'text-amber-300' : 'text-emerald-300'
+      "
+      >{{ mode }}</span
+    >
+    <span ref="fpsTextRef" class="rounded-md bg-black/70 px-2 py-1" style="color: #4ade80"
+      >-- FPS</span
+    >
   </div>
 </template>

@@ -1,6 +1,14 @@
 import { useAuthStore } from '~/stores/auth'
 import { useUiStore } from '~/stores/ui'
 import { useCookie, useToast } from '#imports'
+import { useMockMode } from './useMockMode'
+import {
+  AUTH_COOKIES,
+  isMockWrite,
+  MOCK_HEADER,
+  MOCK_ON,
+  MOCK_READ_ONLY
+} from '../../shared/mockMode'
 
 let uploadRequestSequence = 0
 
@@ -47,9 +55,10 @@ export function useApi() {
   const requestHeaders = import.meta.server ? useRequestHeaders(['user-agent']) : {}
   // 所有请求均走 Nuxt 自身的 API 路由（server/api/）
   const authStore = import.meta.client ? useAuthStore() : null
-  const uiStore = import.meta.client ? useUiStore() : null
-  const tokenCookie = useCookie<string | null>('auth_token')
-  const refreshTokenCookie = useCookie<string | null>('refresh_token')
+  const uiStore = import.meta.client || import.meta.dev ? useUiStore() : null
+  const tokenCookie = useCookie<string | null>(AUTH_COOKIES.token)
+  const refreshTokenCookie = useCookie<string | null>(AUTH_COOKIES.refreshToken)
+  const { enabled } = useMockMode()
   const toast = import.meta.client ? useToast() : null
 
   // 前端统一直连 Nuxt server routes（server/api/v1/ 下的 BFF 路由），
@@ -67,8 +76,19 @@ export function useApi() {
     // 关闭 ofetch 默认重试：ofetch 对 GET 请求在 502/503/504 等状态下会自动重试 1 次，
     // 导致同一个接口在后端不可用时发出两次请求。重试与降级已由 BFF 层统一处理。
     retry: 0,
-    // 全局请求拦截器：添加 Bearer Token
     onRequest({ options }) {
+      if (import.meta.dev && uiStore) {
+        const revision = uiStore.pageRevision
+        options.onResponse = ({ request, response }) => {
+          const path = typeof request === 'string' ? request.split('?')[0] : undefined
+          if (path) uiStore.recordDataSource(path, response.headers.get('x-data-source'), revision)
+        }
+      }
+      if (import.meta.dev && enabled.value) {
+        const headers = new Headers(options.headers)
+        headers.set(MOCK_HEADER, MOCK_ON)
+        options.headers = headers
+      }
       // 优先从内存状态中获取 token，其次从 cookie 获取
       const t = authStore?.token || tokenCookie.value
       if (t) {
@@ -137,10 +157,15 @@ export function useApi() {
     options: any,
     requestOptions: ApiRequestOptions = {}
   ): Promise<T> {
+    if (enabled.value && isMockWrite(options.method, url)) {
+      uiStore?.blockMockWrite()
+      throw { code: 403, message: MOCK_READ_ONLY }
+    }
     // 生成唯一请求指纹 (Method + URL + Params + Body)；作用域用于隔离不同会话
     const uploadScope = options.body instanceof FormData ? `_upload_${++uploadRequestSequence}` : ''
     const scope = requestOptions.scope ? `_${requestOptions.scope}` : ''
-    const requestKey = `${options.method || 'GET'}_${url}_${JSON.stringify(options.params || {})}_${JSON.stringify(options.body || {})}${scope}${uploadScope}`
+    const pageScope = import.meta.dev && options.method === 'GET' ? uiStore?.pageRevision : 0
+    const requestKey = `${pageScope}_${options.method || 'GET'}_${url}_${JSON.stringify(options.params || {})}_${JSON.stringify(options.body || {})}${scope}${uploadScope}`
 
     // 如果已经有完全相同的请求在进行中，直接复用它的 Promise，防止并发竞态
     if (requestLocks.has(requestKey)) {
@@ -193,6 +218,7 @@ export function useApi() {
                     method: 'POST',
                     headers: {
                       ...requestHeaders,
+                      ...(import.meta.dev && enabled.value ? { [MOCK_HEADER]: MOCK_ON } : {}),
                       Authorization: `Bearer ${rt}`
                     }
                   }

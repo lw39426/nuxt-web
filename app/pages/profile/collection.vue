@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import PageHeader from '~/components/ui/PageHeader.vue';
 import { useCollectionApi, type CollectionCharacter } from '~/composables/api/collection';
 
@@ -10,6 +11,7 @@ import { useCollectionApi, type CollectionCharacter } from '~/composables/api/co
  * 视觉：皮肤驱动 —— 颜色全部引用 --skin-* 变量（profile-skins.css），
  * 由 useProfileSkin 切换 macaron（马卡龙弥散光）/ mint（薄荷洗色）
  */
+const uiStore = useUiStore();
 const { getCollection, toggle } = useCollectionApi();
 const toast = useToast();
 
@@ -65,6 +67,7 @@ const loadCollection = async () => {
 
 /** 切换收集状态（乐观更新，失败回滚） */
 const handleToggle = async (c: CollectionCharacter) => {
+  if (uiStore.blockMockWrite()) return;
   if (togglingIds.value.has(c.id)) return;
   togglingIds.value.add(c.id);
 

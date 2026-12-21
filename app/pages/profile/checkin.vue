@@ -59,8 +59,6 @@ const handleCheckin = async () => {
     if (e?.code === 409) {
       await loadStatus();
       toast.add({ id: 'checkin-dup', title: '今天已经签到过了', color: 'neutral' });
-    } else {
-      toast.add({ id: 'checkin-error', title: '签到失败，请稍后重试', color: 'error' });
     }
   } finally {
     isCheckingIn.value = false;

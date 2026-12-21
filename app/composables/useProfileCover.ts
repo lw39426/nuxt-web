@@ -1,3 +1,4 @@
+import { useUiStore } from '~/stores/ui'
 import { onBeforeUnmount, readonly, shallowReadonly, shallowRef, useTemplateRef } from 'vue'
 import { useToast } from '#imports'
 import { useUserApi } from '~/composables/api/user'
@@ -5,6 +6,7 @@ import { useAuthStore } from '~/stores/auth'
 
 /** 管理个人封面的选图、预览、上传及侧栏状态同步。 */
 export function useProfileCover() {
+  const uiStore = useUiStore()
   const auth = useAuthStore()
   const toast = useToast()
   const { uploadImage } = useUserApi()
@@ -15,7 +17,7 @@ export function useProfileCover() {
 
   /** 打开封面文件选择器，上传期间禁止重复选择。 */
   function chooseCover() {
-    if (coverUploading.value) return
+    if (uiStore.blockMockWrite() || coverUploading.value) return
     coverInput.value?.click()
   }
 

@@ -50,6 +50,9 @@ function getFakeStores() {
         initAuthFromCookie: vi.fn()
       },
       uiStore: {
+        blockMockWrite: vi.fn(),
+        pageRevision: 0,
+        recordDataSource: vi.fn(),
         authModalOpen: ref(false),
         authModalView: ref<'login' | 'register'>('login'),
         openAuthModal: vi.fn(),
@@ -73,10 +76,13 @@ describe('useApi', () => {
    * 重置模块池 + 所有共享状态，创建全新的 useApi 实例。
    * 必须在 cookieStore seed 之后调用（useApi 内部调用 useCookie 捕获当时的 ref）。
    */
-  async function freshApi() {
+  async function freshApi(mock = false) {
     vi.resetModules()
     // 重新导入 stub（resetModules 后 stub 的 vi.fn 是新实例）
     const stub = await import('#imports')
+    const config = stub.useRuntimeConfig()
+    config.public.useMock = mock
+    stub.useRuntimeConfig.mockReturnValue(config)
     cookieStore = stub.cookieStore
     useCookie = stub.useCookie
     stubToastAdd = stub.toastAdd
@@ -104,10 +110,25 @@ describe('useApi', () => {
     authStore.setAuth.mockClear()
     authStore.clearAuth.mockClear()
     authStore.initAuthFromCookie.mockClear()
+    uiStore.blockMockWrite.mockClear()
     uiStore.authModalOpen.value = false
     uiStore.authModalView.value = 'login'
     uiStore.openAuthModal.mockClear()
     uiStore.closeAuthModal.mockClear()
+  })
+
+  it('演示模式拦截写操作并交给 UI 统一提醒，查询仍然可用', async () => {
+    await freshApi(true)
+    for (const method of ['post', 'put', 'del']) {
+      await expect(api[method]('/user/addresses')).rejects.toMatchObject({ code: 403 })
+    }
+    expect(getFakeStores().uiStore.blockMockWrite).toHaveBeenCalledTimes(3)
+    expect(mockClient).not.toHaveBeenCalled()
+    expect(stubToastAdd).not.toHaveBeenCalled()
+    mockClient.mockResolvedValue({ code: 200, data: [] })
+    await api.get('/favorite/list')
+    await api.post('/favorite/check')
+    expect(mockClient).toHaveBeenCalledTimes(2)
   })
 
   it('GET 请求在 code=200 时解析 data', async () => {
@@ -133,6 +154,21 @@ describe('useApi', () => {
     const request = { headers: new Headers() }
     options.onRequest({ options: request })
     expect(request.headers.has('user-agent')).toBe(false)
+  })
+
+  it('降级响应归属于请求发起时的页面，接口路径不包含查询参数', async () => {
+    await freshApi()
+    const { uiStore } = getFakeStores()
+    const { onRequest } = $fetch.create.mock.calls[0][0]
+    const options: any = { headers: new Headers() }
+    uiStore.pageRevision = 2
+    onRequest({ options })
+    uiStore.pageRevision = 3
+    options.onResponse({
+      request: '/api/v1/brand/list?page=1',
+      response: { headers: new Headers({ 'x-data-source': 'mock' }) }
+    })
+    expect(uiStore.recordDataSource).toHaveBeenCalledWith('/api/v1/brand/list', 'mock', 2)
   })
 
   it('PUT 与 DELETE 正常工作', async () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import PageHeader from '~/components/ui/PageHeader.vue';
 
 interface HistoryItem {
@@ -14,6 +15,7 @@ interface GroupedHistory {
   items: HistoryItem[];
 }
 
+const uiStore = useUiStore();
 const isLoading = ref(true);
 const error = ref(false);
 /** 价格展示开关：关闭时隐藏浏览历史中的价格 */
@@ -54,6 +56,7 @@ const loadHistory = async () => {
 };
 
 const handleClear = () => {
+  if (uiStore.blockMockWrite()) return;
   if (!confirm('确定清空浏览历史？')) return;
   historyData.value = [];
   const toast = useToast();

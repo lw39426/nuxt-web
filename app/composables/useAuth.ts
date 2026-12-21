@@ -1,3 +1,4 @@
+import { useMockMode } from './useMockMode'
 /** 微信登录请求体 */
 export interface WxLoginPayload {
   code: string
@@ -20,9 +21,9 @@ export interface UsernameLoginPayload {
 /** 注册请求体 */
 export interface RegisterPayload {
   username: string
+  nickname?: string
   password: string
   phone?: string
-  nickname?: string
   code?: string
 }
 
@@ -45,6 +46,7 @@ export interface AuthTokenData {
  */
 export function useAuth() {
   const { get, post } = useApi()
+  const { enabled } = useMockMode()
 
   /**
    * 微信登录
@@ -95,15 +97,13 @@ export function useAuth() {
     return await post<{ access_token: string }>('/auth/refreshToken')
   }
 
-  /**
-   * 调用后端登出接口，调用方随后清理本地认证态。
-   * POST /auth/logout
-   */
+  /** 演示账号只清理本地状态，真实账号同时通知后端撤销 Token。 */
   async function logout(): Promise<void> {
+    if (enabled.value) return
     try {
       await post<null>('/auth/logout', undefined, { suppressErrorToast: true })
     } catch {
-      // 后端不可用或 Token 已失效时，调用方仍可清理本地登录态。
+      // 后端不可用或 Token 已失效时，仍按退出成功处理
     }
   }
 

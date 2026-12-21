@@ -90,6 +90,7 @@ function close() {
 }
 
 function switchView(view: 'login' | 'register') {
+  if (view === 'register' && uiStore.blockMockWrite()) return;
   if (!isLoading.value) uiStore.openAuthModal(view);
 }
 

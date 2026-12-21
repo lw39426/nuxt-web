@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import { useAuthStore } from '~/stores/auth';
 import PageHeader from '~/components/ui/PageHeader.vue';
 import ProfileLoading from '~/components/ProfileLoading.vue';
@@ -6,6 +7,7 @@ import { useUserApi, type UserInfo } from '~/composables/api/user';
 import { useCheckinApi } from '~/composables/api/checkin';
 import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 
+const uiStore = useUiStore();
 const { getInfo, updateInfo } = useUserApi();
 
 const toast = useToast();
@@ -133,6 +135,7 @@ const loadPoints = async () => {
 
 /** 进入编辑模式：保存原始数据，设置编辑标记 */
 const handleEnterEdit = () => {
+  if (uiStore.blockMockWrite()) return;
   originalForm.value = { ...form.value };
   isEditing.value = true;
 };
@@ -196,6 +199,7 @@ const handleCancel = () => {
 
 /** 账号绑定/更换：当前仅提示，待接入各平台绑定流程 */
 const handleBindClick = (_target: string) => {
+  if (uiStore.blockMockWrite()) return;
   toast.add({ title: '账号绑定功能即将开放', color: 'neutral' });
 };
 

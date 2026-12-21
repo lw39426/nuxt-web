@@ -134,7 +134,7 @@ async function buildBackendCatalog(event: H3Event) {
 }
 
 export default defineEventHandler(async (event) => {
-  if (isMockMode()) {
+  if (isMockMode(event)) {
     setResponseHeader(event, 'X-Data-Source', 'mock')
     return { code: 200, message: 'success', data: buildMockCatalog() }
   }

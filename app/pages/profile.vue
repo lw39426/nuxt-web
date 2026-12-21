@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useUiStore } from '~/stores/ui';
 import { useAuthStore } from '~/stores/auth';
 import { useUserApi } from '~/composables/api/user';
 import { useProfileSkin } from '~/composables/useProfileSkin';
 import { useProfileCover } from '~/composables/useProfileCover';
+
+const uiStore = useUiStore();
 
 definePageMeta({
   middleware: 'auth',
@@ -36,6 +39,7 @@ const pendingImage = shallowRef<File>();
 const pendingImageUrl = shallowRef('');
 
 function chooseAvatar() {
+  if (uiStore.blockMockWrite()) return;
   if (uploading.value) return;
   imageInput.value?.click();
 }
