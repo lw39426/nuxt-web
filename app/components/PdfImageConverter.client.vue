@@ -3,8 +3,17 @@ import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 const file = shallowRef<File>();
+const formatOptions = [
+  { label: 'PNG（无损）', value: 'png' },
+  { label: 'JPG（更小体积）', value: 'jpg' }
+];
+const resolutionOptions = [
+  { label: '标准 · 144 DPI', value: '144' },
+  { label: '清晰 · 216 DPI', value: '216' },
+  { label: '高清 · 300 DPI', value: '300' }
+];
 const format = shallowRef('png');
-const resolution = shallowRef('216');
+const resolution = shallowRef('300');
 const busy = shallowRef(false);
 const packing = shallowRef(false);
 const dragDepth = shallowRef(0);
@@ -105,8 +114,11 @@ async function convert() {
       const viewport = page.getViewport({ scale });
       const width = Math.ceil(viewport.width);
       const height = Math.ceil(viewport.height);
-      if (width > 8192 || height > 8192 || width * height > 16000000) {
-        throw new Error(`第 ${index} 页图片尺寸过大，请降低清晰度后重试。`);
+      // A3 在 300 DPI 下约 1740 万像素，保留高清输出并限制单页画布内存。
+      if (width > 8192 || height > 8192 || width * height > 18_000_000) {
+        throw new Error(
+          `第 ${index} 页为 ${width} × ${height} 像素，超出单边 8192 像素或单页 1800 万像素限制。请调整页面尺寸或清晰度后重试。`
+        );
       }
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -231,29 +243,26 @@ onDeactivated(dispose);
         </UButton>
       </div>
       <div class="flex flex-wrap items-end gap-4">
-        <label class="flex flex-1 flex-col gap-2 text-sm text-fg"
-          >图片格式
-          <select
+        <div class="flex min-w-44 flex-1 flex-col gap-2 text-sm text-fg">
+          <label for="pdf-image-format">图片格式</label>
+          <BaseSelect
+            id="pdf-image-format"
             v-model="format"
-            :disabled="busy || packing"
-            class="min-h-11 rounded-lg border border-line bg-surface px-3"
-          >
-            <option value="png">PNG（无损）</option>
-            <option value="jpg">JPG（更小体积）</option>
-          </select>
-        </label>
-        <label class="flex flex-1 flex-col gap-2 text-sm text-fg"
-          >清晰度
-          <select
+            :options="formatOptions"
+            placeholder="图片格式"
+            :disabled="fileSelectionDisabled"
+          />
+        </div>
+        <div class="flex min-w-44 flex-1 flex-col gap-2 text-sm text-fg">
+          <label for="pdf-image-resolution">清晰度</label>
+          <BaseSelect
+            id="pdf-image-resolution"
             v-model="resolution"
-            :disabled="busy || packing"
-            class="min-h-11 rounded-lg border border-line bg-surface px-3"
-          >
-            <option value="144">标准 · 144 DPI</option>
-            <option value="216">清晰 · 216 DPI</option>
-            <option value="300">高清 · 300 DPI</option>
-          </select>
-        </label>
+            :options="resolutionOptions"
+            placeholder="清晰度"
+            :disabled="fileSelectionDisabled"
+          />
+        </div>
         <UButton class="min-h-11" :disabled="!file || packing" :loading="busy" @click="convert"
           >开始转换</UButton
         >
