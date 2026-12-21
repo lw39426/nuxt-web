@@ -1,16 +1,11 @@
-import { mockOrders } from '../../../utils/mock-data'
+import { getDemoOrder } from '../../../utils/mockAccountDemo'
 
 /**
  * 获取订单详情接口
  * GET /api/v1/orders/:id
- * 需要鉴权；优先代理 Flask，失败时降级为 Mock 数据
+ * 仅显式开启 Mock 时返回演示数据，真实请求失败时透传错误。
  */
 export default defineEventHandler((event) => {
   const id = getRouterParam(event, 'id') || ''
-
-  /** 构造订单详情 Mock 数据：按 id 或 orderNo 匹配，未命中回退首单 */
-  const buildMock = () =>
-    mockOrders.find((item) => item.id === id || item.orderNo === id) ?? mockOrders[0] ?? null
-
-  return withMockFallback(event, `/orders/${id}`, buildMock)
+  return withMockOrProxy(event, `/orders/${id}`, () => getDemoOrder(id))
 })

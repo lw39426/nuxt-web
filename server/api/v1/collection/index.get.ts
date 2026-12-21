@@ -5,7 +5,7 @@ import { getMockProductList } from '../../../utils/mockStoreData'
  * 角色图鉴接口
  * GET /api/v1/collection/index
  * 返回：全量角色 + 收集状态（collected）+ 收集进度
- * 需要鉴权；优先代理 Flask，失败时降级为 Mock 数据
+ * 仅显式开启 Mock 时返回演示数据，真实请求失败时透传错误。
  */
 export default defineEventHandler((event) => {
   const userId = getRequestIP(event, { xForwardedFor: true }) || 'anonymous'
@@ -32,5 +32,5 @@ export default defineEventHandler((event) => {
     }
   }
 
-  return withMockFallback(event, '/collection/index', buildMock)
+  return withMockOrProxy(event, '/collection/index', buildMock)
 })

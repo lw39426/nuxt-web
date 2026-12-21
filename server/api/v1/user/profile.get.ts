@@ -1,10 +1,10 @@
-import { mockProfile } from '../../../utils/mock-data'
+import { getDemoProfile } from '../../../utils/mockAccountDemo'
 
 /**
- * 获取个人资料接口
+ * 获取个人资料摘要接口
  * GET /api/v1/user/profile
- * 优先代理 Flask，失败时降级为 Mock 数据
+ * 仅显式开启 Mock 时返回演示数据，真实请求失败时透传错误。
  */
 export default defineEventHandler((event) =>
-  withMockFallback(event, '/user/profile', () => mockProfile)
+  withMockOrProxy(event, '/user/profile', () => getDemoProfile())
 )

@@ -1,33 +1,17 @@
-import { mockOrders } from '../../../utils/mock-data'
+import { getDemoOrders, toPositiveInt } from '../../../utils/mockAccountDemo'
 
 /**
  * 获取订单列表接口
  * GET /api/v1/orders
  * 查询参数: page, pageSize, status
- * 需要鉴权；优先代理 Flask，失败时降级为 Mock 数据
+ * 仅显式开启 Mock 时返回演示数据，真实请求失败时透传错误。
  */
 export default defineEventHandler((event) => {
   const query = getQuery(event)
-  const page = Number(query.page) || 1
-  const pageSize = Number(query.pageSize) || 10
-  const status = query.status ? String(query.status) : ''
+  const page = toPositiveInt(query.page, 1)
+  const pageSize = toPositiveInt(query.pageSize, 10)
 
-  /** 构造订单列表 Mock 数据：按状态过滤后做内存分页 */
-  const buildMock = () => {
-    const list = status ? mockOrders.filter((item) => item.status === status) : mockOrders
-    const total = list.length
-    const start = (page - 1) * pageSize
-
-    return {
-      orders: list.slice(start, start + pageSize),
-      pagination: {
-        page,
-        pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize)
-      }
-    }
-  }
-
-  return withMockFallback(event, '/orders', buildMock)
+  return withMockOrProxy(event, '/orders', () =>
+    getDemoOrders({ page, pageSize, status: query.status })
+  )
 })
