@@ -205,12 +205,8 @@ onMounted(loadStatus);
               :disabled="status.checked_today || isCheckingIn"
               @click="handleCheckin"
             >
-              <span
-                :class="
-                  status.checked_today ? 'i-carbon-checkmark-filled' : 'i-carbon-calendar-check'
-                "
-                class="w-5 h-5"
-              />
+              <span v-if="status.checked_today" class="i-carbon-checkmark-filled w-5 h-5" />
+              <span v-else class="i-lucide-calendar-check w-5 h-5" />
               <span v-if="isCheckingIn" class="i-carbon-circle-dash w-5 h-5 animate-spin" />
               <span v-else>{{ status.checked_today ? '今日已签到' : '立即签到' }}</span>
             </button>

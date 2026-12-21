@@ -108,7 +108,7 @@ onMounted(loadComments);
           "
           @click="activeTab = 'pending'"
         >
-          <span class="i-carbon-clock w-4 h-4" />
+          <span class="i-lucide-clock w-4 h-4" />
           待评价
           <span
             class="min-w-[20px] h-5 px-1.5 rounded-full text-xs font-medium flex items-center justify-center"

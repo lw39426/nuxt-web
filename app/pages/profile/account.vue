@@ -454,7 +454,7 @@ onMounted(() => {
           @action="handleBindClick('wechat')"
         />
         <ProfileRowItem
-          icon="i-carbon-logo-qq"
+          icon="i-lucide-message-circle"
           icon-bg="bg-blue-50 dark:bg-blue-900/20"
           icon-color="text-blue-500"
           title="QQ"
@@ -486,7 +486,7 @@ onMounted(() => {
         <div class="p-6">
           <div class="flex items-center gap-4 mb-4">
             <div class="w-12 h-12 rounded-full bg-skin-soft flex items-center justify-center">
-              <span class="i-carbon-crown w-6 h-6 text-skin" />
+              <span class="i-lucide-crown w-6 h-6 text-skin" />
             </div>
             <div class="flex-1">
               <div class="flex items-center justify-between mb-2">
