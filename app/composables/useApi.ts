@@ -1,3 +1,4 @@
+import type { ApiResponse } from '~/types/api'
 import { useAuthStore } from '~/stores/auth'
 import { useUiStore } from '~/stores/ui'
 import { useCookie, useToast } from '#imports'
@@ -9,13 +10,6 @@ let uploadRequestSequence = 0
 export interface ApiError {
   code?: number
   message: string
-}
-
-export interface ApiResponse<T> {
-  code: number
-  message: string
-  data: T
-  timestamp?: string
 }
 
 export interface ApiRequestOptions {
