@@ -16,7 +16,10 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-20">
         <!-- Gallery (Left) 角色立绘 3D 翻转卡片区域 -->
-        <div class="lg:col-span-7 space-y-6">
+        <div
+          class="detail-gallery grid min-w-0 gap-6 lg:col-span-7"
+          :class="{ 'has-thumbnails': product.images.length > 1 }"
+        >
           <!-- 翻转入场动画容器 + 悬停/点击翻转卡片 -->
           <div class="flip-entry">
             <!--
@@ -89,14 +92,19 @@
               </div>
             </div>
           </div>
-          <p class="text-center text-xs text-fg-subtle">悬停 / 点击卡片，查看角色档案</p>
+          <p class="gallery-hint text-center text-xs text-fg-subtle">
+            悬停 / 点击卡片，查看角色档案
+          </p>
 
           <!-- 多图缩略图（仅一张时隐藏） -->
-          <div v-if="product.images.length > 1" class="flex gap-4 overflow-x-auto pb-2">
+          <div
+            v-if="product.images.length > 1"
+            class="gallery-thumbnails flex gap-4 overflow-x-auto pb-2"
+          >
             <button
               v-for="img in product?.images"
               :key="img"
-              class="w-20 h-20 flex-shrink-0 rounded-xl border-1 overflow-hidden bg-surface-muted transition-all"
+              class="w-20 h-20 max-w-full flex-shrink-0 rounded-xl border-1 overflow-hidden bg-surface-muted transition-all"
               :class="activeImage === img ? 'border-fg' : 'border-transparent hover:border-line'"
               @click="activeImage = img"
             >
@@ -747,8 +755,45 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@media (min-width: 1024px) {
+  .detail-gallery {
+    grid-template-areas:
+      'card'
+      'hint';
+    grid-template-columns: minmax(0, 32rem);
+  }
+
+  .detail-gallery.has-thumbnails {
+    grid-template-areas:
+      'thumbnails card'
+      '. hint';
+    grid-template-columns: 5rem minmax(0, 32rem);
+    column-gap: 1rem;
+  }
+
+  .detail-gallery .flip-entry {
+    grid-area: card;
+    margin-inline: 0;
+  }
+
+  .gallery-hint {
+    grid-area: hint;
+  }
+
+  .gallery-thumbnails {
+    grid-area: thumbnails;
+    flex-direction: column;
+    contain: size;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 0;
+  }
+}
+
 /* 翻转卡片入场动画：整卡以 3D 翻转方式进入视野 */
 .flip-entry {
+  max-width: 32rem;
+  margin-inline: auto;
   perspective: 1200px;
   animation: flip-entry 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
