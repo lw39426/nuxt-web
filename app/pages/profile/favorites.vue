@@ -4,9 +4,11 @@ import PageHeader from '~/components/ui/PageHeader.vue';
 import { useFavoriteApi } from '~/composables/api/favorite';
 import type { FavoriteItem } from '~/composables/api/favorite';
 import { useFavoriteStore } from '~/stores/favorite';
+import { useAuthStore } from '~/stores/auth';
 
 const { listPages, remove } = useFavoriteApi();
 const favoriteStore = useFavoriteStore();
+const auth = useAuthStore();
 /** 价格展示开关：关闭时隐藏收藏商品价格 */
 const { priceEnabled } = usePriceSwitch();
 
@@ -29,22 +31,32 @@ function favoritePrice(item: FavoriteItem) {
 }
 
 const loadFavorites = async () => {
+  const session = auth.sessionVersion;
+  if (!auth.isAuthenticated) {
+    isLoading.value = false;
+    return;
+  }
   isLoading.value = true;
   error.value = false;
   try {
     const records: FavoriteItem[] = [];
-    for await (const page of listPages()) records.push(...page);
-    favorites.value = records;
+    for await (const page of listPages()) {
+      if (session !== auth.sessionVersion) return;
+      records.push(...page);
+    }
+    if (session === auth.sessionVersion) favorites.value = records;
   } catch {
-    error.value = true;
+    if (session === auth.sessionVersion) error.value = true;
   } finally {
-    isLoading.value = false;
+    if (session === auth.sessionVersion) isLoading.value = false;
   }
 };
 
 const handleRemove = async (item: FavoriteItem) => {
+  const session = auth.sessionVersion;
   try {
     const { removed_count } = await remove({ favorite_ids: [item.id] });
+    if (session !== auth.sessionVersion) return;
     if (!removed_count) {
       favoriteStore.invalidate();
       await loadFavorites();
@@ -61,6 +73,14 @@ const handleRemove = async (item: FavoriteItem) => {
 };
 
 onMounted(loadFavorites);
+watch(
+  () => auth.sessionVersion,
+  () => {
+    favorites.value = [];
+    error.value = false;
+    void loadFavorites();
+  }
+);
 </script>
 
 <template>

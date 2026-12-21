@@ -27,7 +27,10 @@ export interface ApiRequestOptions {
  * 创建通用的 API 客户端，自动附加 baseURL、凭据与 Bearer Token
  */
 // 全局的静默刷新锁，防止多个 401 请求触发多次 refresh
-const clientRefreshState: { promise: Promise<boolean> | null } = { promise: null }
+function createRefreshState(session: number) {
+  return { session, promise: null as Promise<boolean> | null }
+}
+let clientRefreshState = createRefreshState(0)
 // 全局错误提示防抖缓存，避免满屏弹窗
 const errorToastCache = new Set<string>()
 // 全局请求队列（Promise Lock 机制），防止完全相同的并发请求
@@ -36,9 +39,7 @@ const clientRequestLocks = new Map<string, Promise<any>>()
 export function useApi() {
   // SSR 不能复用其他用户的请求或刷新任务；浏览器内保持原有去重行为。
   const requestLocks = import.meta.server ? new Map<string, Promise<any>>() : clientRequestLocks
-  const refreshState = import.meta.server
-    ? { promise: null as Promise<boolean> | null }
-    : clientRefreshState
+  const serverRefreshState = import.meta.server ? createRefreshState(0) : null
   // 仅 SSR 透传当前请求的 UA；浏览器仍由自身自动发送，禁止手动覆盖。
   const requestHeaders = import.meta.server ? useRequestHeaders(['user-agent']) : {}
   // 所有请求均走 Nuxt 自身的 API 路由（server/api/）
@@ -78,7 +79,7 @@ export function useApi() {
         options.headers = headers
       }
       // 优先从内存状态中获取 token，其次从 cookie 获取
-      const t = authStore?.token || tokenCookie.value
+      const t = authStore?.sessionVersion ? authStore.token : authStore?.token || tokenCookie.value
       if (t) {
         const headers = new Headers(options.headers)
         headers.set('Authorization', `Bearer ${t}`)
@@ -153,7 +154,9 @@ export function useApi() {
     const uploadScope = options.body instanceof FormData ? `_upload_${++uploadRequestSequence}` : ''
     const scope = requestOptions.scope ? `_${requestOptions.scope}` : ''
     const pageScope = import.meta.dev && options.method === 'GET' ? uiStore?.pageRevision : 0
-    const requestKey = `${pageScope}_${options.method || 'GET'}_${url}_${JSON.stringify(options.params || {})}_${JSON.stringify(options.body || {})}${scope}${uploadScope}`
+    const session = authStore?.sessionVersion ?? 0
+    const isCurrentSession = () => session === (authStore?.sessionVersion ?? 0)
+    const requestKey = `${session}_${pageScope}_${options.method || 'GET'}_${url}_${JSON.stringify(options.params || {})}_${JSON.stringify(options.body || {})}${scope}${uploadScope}`
 
     // 如果已经有完全相同的请求在进行中，直接复用它的 Promise，防止并发竞态
     if (requestLocks.has(requestKey)) {
@@ -174,6 +177,7 @@ export function useApi() {
         }
         return response.data
       } catch (e: any) {
+        if (!isCurrentSession()) return handleError(e, true)
         const statusCode = e?.status || e?.code
         const isUnauthorized = statusCode === 401
 
@@ -183,13 +187,18 @@ export function useApi() {
         }
 
         // 处理 401 静默刷新
+        if (import.meta.client && clientRefreshState.session !== session) {
+          clientRefreshState = createRefreshState(session)
+        }
+        const refreshState = serverRefreshState ?? clientRefreshState
         if (!refreshState.promise) {
           // 如果当前没有刷新任务，发起刷新
           refreshState.promise = new Promise((resolve) => {
             if (import.meta.dev) {
               console.log('🔄 检测到 401，开始静默刷新 Token...')
             }
-            const rt = refreshTokenCookie.value
+            // 长期挂载的页面可能仍持有切换前的 Cookie 引用。
+            const rt = session ? authStore?.refreshToken : refreshTokenCookie.value
 
             if (!rt) {
               refreshState.promise = null
@@ -212,6 +221,7 @@ export function useApi() {
                   }
                 )
 
+                if (!isCurrentSession()) return resolve(false)
                 if (refreshRes.code === 200 && refreshRes.data?.access_token) {
                   // 刷新成功，更新 token 状态
                   authStore?.setAuth({
@@ -227,6 +237,7 @@ export function useApi() {
                   throw new Error('刷新失败')
                 }
               } catch (err) {
+                if (!isCurrentSession()) return resolve(false)
                 console.error('❌ Token 刷新失败，需重新登录', err)
                 authStore?.clearAuth()
                 if (import.meta.client) {
@@ -244,7 +255,7 @@ export function useApi() {
         // 等待刷新结果（不管是第一个发起刷新的请求，还是后续被挂起的并发请求，都 await 同一个 Promise）
         const refreshSuccess = await refreshState.promise
 
-        if (refreshSuccess) {
+        if (refreshSuccess && isCurrentSession()) {
           // 刷新成功后，重试原请求
           // 此时 client 的 onRequest 拦截器会自动读取新的 token
           try {

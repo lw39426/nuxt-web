@@ -1,6 +1,6 @@
 import { useUiStore } from '~/stores/ui'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { FavoriteItemType } from '~/composables/api/favorite'
 import { useFavoriteApi } from '~/composables/api/favorite'
 import { useAuthStore } from '~/stores/auth'
@@ -33,8 +33,7 @@ export const useFavoriteStore = defineStore('favorite', () => {
   const loadedAt = ref(0)
   /** 并发去重锁：进行中的全量拉取 Promise（非响应式，避免多余依赖追踪） */
   let fetchPromise: Promise<void> | null = null
-  /** 登录身份快照：登录/登出/切换账号时全量作废缓存 */
-  let authSnapshot: number | string | null | undefined
+  const authStore = useAuthStore()
 
   const codesOf = (itemType: FavoriteItemType) =>
     itemType === 'product' ? productCodes : articleCodes
@@ -62,12 +61,7 @@ export const useFavoriteStore = defineStore('favorite', () => {
   async function ensureLoaded(force = false): Promise<void> {
     if (import.meta.server) return
 
-    const authStore = useAuthStore()
-    // 以稳定的用户身份（而非会过期的 token）作缓存归属判断
-    const identity = authStore.isAuthenticated ? (authStore.user?.id ?? 'token-only') : null
-    if (authSnapshot !== undefined && identity !== authSnapshot) reset()
-    authSnapshot = identity
-
+    const session = authStore.sessionVersion
     if (!authStore.isAuthenticated) {
       // 未登录：空态也算一次"合法加载"，避免反复打接口
       reset()
@@ -82,18 +76,20 @@ export const useFavoriteStore = defineStore('favorite', () => {
       const products = new Set<string>()
       const articles = new Set<string>()
       for await (const records of listPages({ suppressErrorToast: true })) {
-        if (authSnapshot !== identity) return
+        if (session !== authStore.sessionVersion) return
         for (const fav of records) {
           if (!fav.item_code) continue
           const codes = fav.item_type === 'product' ? products : articles
           codes.add(fav.item_code.trim())
         }
       }
+      if (session !== authStore.sessionVersion) return
       productCodes.value = products
       articleCodes.value = articles
       loadedAt.value = Date.now()
     })()
       .catch((e: { code?: number; message?: string }) => {
+        if (session !== authStore.sessionVersion) return
         if (e?.code === 401) {
           // 静默刷新也失败（登录已失效）：按未登录空态处理，不反复重试
           reset()
@@ -103,10 +99,23 @@ export const useFavoriteStore = defineStore('favorite', () => {
         throw e
       })
       .finally(() => {
-        fetchPromise = null
+        if (session === authStore.sessionVersion) fetchPromise = null
       })
 
     return fetchPromise
+  }
+
+  if (import.meta.client) {
+    watch(
+      () => authStore.sessionVersion,
+      () => {
+        fetchPromise = null
+        reset()
+        // 弹窗登录不会重新挂载商品卡片，主动同步当前页面。
+        if (authStore.isAuthenticated) void ensureLoaded().catch(() => {})
+      },
+      { flush: 'sync' }
+    )
   }
 
   /**
@@ -118,10 +127,11 @@ export const useFavoriteStore = defineStore('favorite', () => {
   async function toggle(itemType: FavoriteItemType, code: string): Promise<boolean | undefined> {
     const ui = useUiStore()
     if (ui.blockMockWrite()) return
-    if (!useAuthStore().isAuthenticated) {
+    if (!authStore.isAuthenticated) {
       ui.openAuthModal('login')
       return
     }
+    const session = authStore.sessionVersion
     const itemCode = code.trim()
     const target = codesOf(itemType)
     const next = !target.value.has(itemCode)
@@ -130,11 +140,13 @@ export const useFavoriteStore = defineStore('favorite', () => {
 
     try {
       const res = await useFavoriteApi().toggle({ item_type: itemType, item_code: itemCode })
+      if (session !== authStore.sessionVersion) return
       const serverNext = !!res?.is_favorited
       if (serverNext) target.value.add(itemCode)
       else target.value.delete(itemCode)
       return serverNext
     } catch (e) {
+      if (session !== authStore.sessionVersion) return
       // 回滚乐观状态
       if (next) target.value.delete(itemCode)
       else target.value.add(itemCode)

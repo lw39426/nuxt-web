@@ -16,6 +16,8 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const refreshToken = ref<string | null>(null)
   const user = ref<AuthUser | null>(null)
+  // 只在登录、换号或退出时递增，静默刷新和资料编辑沿用当前会话。
+  const sessionVersion = ref(0)
 
   // 初始化时从 Cookie 读取（SSR 服务端读请求 Cookie，客户端读浏览器 Cookie）
   // 用户信息一并持久化，刷新页面后导航栏仍能展示正确的用户名/头像首字母
@@ -34,8 +36,11 @@ export const useAuthStore = defineStore('auth', () => {
     refreshToken?: string | null
     user?: AuthUser | null
   }) => {
+    const newSession =
+      (!isAuthenticated.value && !!(next.token || next.refreshToken)) ||
+      (!!next.user && (!!next.token || next.user.id !== user.value?.id))
     token.value = next.token ?? token.value
-    refreshToken.value = next.refreshToken ?? refreshToken.value
+    refreshToken.value = next.refreshToken ?? (newSession ? null : refreshToken.value)
     user.value = next.user ?? user.value
 
     // 写入 Cookie（自动仅在客户端执行）
@@ -47,6 +52,7 @@ export const useAuthStore = defineStore('auth', () => {
       refreshTokenCookie.value = refreshToken.value
       userCookie.value = user.value
     }
+    if (newSession) sessionVersion.value++
   }
 
   // 清除认证信息
@@ -60,6 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
         useCookie<string | null>(name).value = null
       }
     }
+    sessionVersion.value++
   }
 
   // 计算属性：是否已登录
@@ -74,6 +81,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     // 计算属性
     isAuthenticated,
+    sessionVersion,
     // 方法
     initAuthFromCookie,
     setAuth,
