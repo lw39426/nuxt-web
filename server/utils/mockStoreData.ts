@@ -1150,6 +1150,37 @@ const PRODUCT_DETAIL_LIST: MockProduct[] = Object.values(STORE_SERIES_PRODUCTS).
 
 export const getMockStoreCategories = () => STORE_CATEGORIES
 
+/** Mock 品牌对象：与前端 ProductBrand 结构保持一致 */
+export interface MockBrand {
+  code: string
+  name: string
+  logo: string
+}
+
+/** 由分类 id 生成稳定的品牌编码，品牌列表与商品 brand 共用，保证筛选可命中 */
+export const getMockBrandCode = (categoryId: number) => `brand_${categoryId}`
+
+/** 由 Mock 分类生成品牌选项（当前以作品/系列承载品牌维度） */
+export const getMockBrands = (): MockBrand[] =>
+  STORE_CATEGORIES.map((category) => ({
+    code: getMockBrandCode(category.id),
+    name: category.name,
+    logo: category.imageUrl || ''
+  }))
+
+/** 将 Mock 商品的字符串品牌补齐为品牌对象，使商品可按品牌 code 筛选 */
+export const withMockBrandCode = (product: MockProduct) => {
+  const category = STORE_CATEGORIES.find((item) => item.name === product.brand)
+  return {
+    ...product,
+    brand: {
+      code: category ? getMockBrandCode(category.id) : '',
+      name: product.brand,
+      logo: category?.imageUrl || ''
+    }
+  }
+}
+
 // 获取指定分类下的系列产品
 export const getSeriesProductsByCategoryId = (categoryId: number) => {
   const category = STORE_CATEGORIES.find((item) => item.id === categoryId)

@@ -1,6 +1,10 @@
 import type { H3Event } from 'h3'
 import type { Product } from '~/types/product'
-import { getMockStoreCategories, getSeriesProductsByCategoryId } from '../../../utils/mockStoreData'
+import {
+  getMockStoreCategories,
+  getSeriesProductsByCategoryId,
+  withMockBrandCode
+} from '../../../utils/mockStoreData'
 import { getProductCode, normalizeProductList } from '../../../utils/product'
 
 const CATALOG_PAGE_SIZE = 200
@@ -43,7 +47,9 @@ function buildMockCatalog() {
 
   const series = categories
     .map((category) => {
-      const products = normalizeProductList(getSeriesProductsByCategoryId(category.id))
+      const products = normalizeProductList(
+        getSeriesProductsByCategoryId(category.id).map(withMockBrandCode)
+      )
       return {
         categoryId: category.id,
         category: category.name,

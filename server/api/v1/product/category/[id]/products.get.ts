@@ -1,6 +1,7 @@
 import {
   getMockStoreCategories,
-  getSeriesProductsByCategoryId
+  getSeriesProductsByCategoryId,
+  withMockBrandCode
 } from '../../../../../utils/mockStoreData'
 import { normalizeProductList } from '../../../../../utils/product'
 
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
 
     return {
       category_name: category?.name || '',
-      products: normalizeProductList(list.slice(start, start + pageSize)),
+      products: normalizeProductList(list.slice(start, start + pageSize).map(withMockBrandCode)),
       pagination: {
         page,
         pageSize,

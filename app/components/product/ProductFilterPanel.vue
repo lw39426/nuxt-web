@@ -103,7 +103,11 @@ function isSelected(key: ProductFilterKey, option: string): boolean {
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <p class="text-sm text-fg-muted" role="status">
             当前显示
-            <strong class="text-fg font-semibold tabular-nums">{{ resultCount }}</strong> 位角色
+            <strong
+              class="inline-block min-w-[2ch] text-center text-fg font-semibold tabular-nums"
+              >{{ resultCount }}</strong
+            >
+            位角色
           </p>
           <span
             v-for="tag in activeTags"
@@ -122,7 +126,7 @@ function isSelected(key: ProductFilterKey, option: string): boolean {
             </button>
           </span>
         </div>
-        <div class="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <div class="ml-auto flex min-h-11 flex-wrap items-center justify-end gap-1.5">
           <button
             v-if="activeFilterCount"
             type="button"
@@ -233,11 +237,11 @@ function isSelected(key: ProductFilterKey, option: string): boolean {
               v-for="option in group.options"
               :key="option.value"
               type="button"
-              class="min-h-11 max-w-full break-words rounded-full px-3 py-1 text-sm font-medium motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)] md:min-h-9"
+              class="filter-option min-h-11 max-w-full break-words rounded-full px-3 py-1 text-sm font-medium motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--skin-accent)] md:min-h-9"
               :class="
                 isSelected(group.key, option.value)
                   ? 'filter-skin-chip'
-                  : 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+                  : 'bg-transparent text-fg-muted'
               "
               :aria-pressed="isSelected(group.key, option.value)"
               @click="emit('toggle-filter', group.key, option.value)"
@@ -252,6 +256,10 @@ function isSelected(key: ProductFilterKey, option: string): boolean {
 </template>
 
 <style scoped>
+.filter-option {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .filter-skin-chip {
   background-color: var(--skin-chip-bg);
   color: var(--skin-ink-strong);
