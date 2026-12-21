@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useToast } from '#imports'
-import { MOCK_READ_ONLY } from '../../shared/mockMode'
+import { MOCK_READ_ONLY } from '#shared/mockMode'
 import { useMockMode } from '~/composables/useMockMode'
 
 export const useUiStore = defineStore('ui', () => {

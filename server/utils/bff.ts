@@ -1,10 +1,4 @@
-import {
-  AUTH_COOKIES,
-  MOCK_COOKIE,
-  MOCK_HEADER,
-  MOCK_ON,
-  resolveMockMode
-} from '../../shared/mockMode'
+import { AUTH_COOKIES, MOCK_COOKIE, MOCK_HEADER, MOCK_ON, resolveMockMode } from '#shared/mockMode'
 import type { H3Event } from 'h3'
 
 /** 统一响应结构，与 Flask 后端及前端 useApi 约定保持一致 */

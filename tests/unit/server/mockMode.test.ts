@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, type H3Event } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveMockMode } from '../../../shared/mockMode'
+import { resolveMockMode } from '#shared/mockMode'
 import { isMockMode } from '../../../server/utils/bff'
 
 async function setup(url: string, cookie = '1', forced = false) {

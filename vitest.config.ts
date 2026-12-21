@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // 镜像 nuxt.config.ts 的别名，并把 ~/ 指向 Nuxt 4 的 app/ srcDir
+      '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
       '@sdk': fileURLToPath(new URL('./sdk', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
       // 让测试文件里用稳定的绝对路径 import 测试工具

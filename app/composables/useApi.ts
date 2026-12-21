@@ -2,13 +2,7 @@ import { useAuthStore } from '~/stores/auth'
 import { useUiStore } from '~/stores/ui'
 import { useCookie, useToast } from '#imports'
 import { useMockMode } from './useMockMode'
-import {
-  AUTH_COOKIES,
-  isMockWrite,
-  MOCK_HEADER,
-  MOCK_ON,
-  MOCK_READ_ONLY
-} from '../../shared/mockMode'
+import { AUTH_COOKIES, isMockWrite, MOCK_HEADER, MOCK_ON, MOCK_READ_ONLY } from '#shared/mockMode'
 
 let uploadRequestSequence = 0
 

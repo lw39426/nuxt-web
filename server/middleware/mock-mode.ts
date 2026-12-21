@@ -6,7 +6,7 @@ import {
   MOCK_ON,
   MOCK_READ_ONLY,
   mockModeChange
-} from '../../shared/mockMode'
+} from '#shared/mockMode'
 
 export default defineEventHandler((event) => {
   const path = getRequestURL(event).pathname

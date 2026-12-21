@@ -1,4 +1,4 @@
-import { AUTH_COOKIES } from '../../shared/mockMode'
+import { AUTH_COOKIES } from '#shared/mockMode'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useCookie } from '#imports'

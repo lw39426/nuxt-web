@@ -1,5 +1,5 @@
 import { useUiStore } from '~/stores/ui'
-import { mockModeChange } from '../../shared/mockMode'
+import { mockModeChange } from '#shared/mockMode'
 import { useMockMode } from '~/composables/useMockMode'
 
 export default defineNuxtPlugin(({ $router }) => {

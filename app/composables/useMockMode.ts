@@ -1,7 +1,7 @@
 import { computed, nextTick } from 'vue'
 import { useCookie, useRuntimeConfig } from '#imports'
 import { useAuthStore } from '~/stores/auth'
-import { MOCK_COOKIE, MOCK_COOKIE_OPTIONS, MOCK_ON, resolveMockMode } from '../../shared/mockMode'
+import { MOCK_COOKIE, MOCK_COOKIE_OPTIONS, MOCK_ON, resolveMockMode } from '#shared/mockMode'
 
 export function useMockMode() {
   const config = useRuntimeConfig()
