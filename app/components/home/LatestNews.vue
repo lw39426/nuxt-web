@@ -113,7 +113,7 @@ const tagStyle = (color?: string) => {
         tone="muted"
         label="资讯中心"
         title="最新资讯"
-        description="掌握科技前沿动态，获取专业选购建议"
+        description="聚焦角色动态，探索角色背后的故事"
       >
         <template #actions>
           <NuxtLink

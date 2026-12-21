@@ -104,8 +104,8 @@ const visibleSlides = computed(() =>
         '--offset': Math.max(-3, Math.min(3, offset)),
         '--scale': depth === 0 ? 1 : depth === 1 ? 0.8 : 0.64,
         zIndex: Math.max(0, 3 - depth),
-        opacity: depth > 2 ? 0 : depth === 0 ? 1 : depth === 1 ? 0.65 : 0.4,
-        visibility: depth > 2 ? ('hidden' as const) : ('visible' as const)
+        '--card-opacity': depth > 2 ? 0 : depth === 0 ? 1 : depth === 1 ? 0.65 : 0.4,
+        '--card-visibility': depth > 2 ? 'hidden' : 'visible'
       }
     };
     if (count !== 2 || offset !== 1) return [slide];
@@ -311,6 +311,8 @@ const visibleSlides = computed(() =>
   padding: 0;
   border-radius: 24px;
   background: var(--ui-bg, #f3f4f6);
+  opacity: var(--card-opacity);
+  visibility: var(--card-visibility);
   text-align: left;
   color: inherit;
   transform: translateX(calc(var(--offset) * var(--card-step, 19.5%) + var(--drag, 0px)))
@@ -406,6 +408,24 @@ const visibleSlides = computed(() =>
   .carousel-card.is-outer,
   .carousel-date {
     display: none;
+  }
+}
+@media (width < 640px) {
+  .carousel-hero .carousel-stage {
+    border-radius: 16px;
+  }
+  .carousel-hero .carousel-card {
+    --card-width: 100%;
+    border-radius: inherit;
+    transform: translateX(calc(var(--drag, 0px) * 0.25));
+    transition:
+      opacity 300ms ease,
+      visibility 300ms;
+  }
+  .carousel-hero .carousel-card:not(.is-current) {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
 }
 @media (width >= 1024px) {

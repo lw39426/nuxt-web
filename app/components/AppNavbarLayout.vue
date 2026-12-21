@@ -171,7 +171,7 @@ onUnmounted(() => {
         <div class="flex items-center justify-between w-full">
           <!-- 左侧 Logo -->
           <div class="shrink-0">
-            <a href="/" class="flex items-center gap-2">
+            <NuxtLink to="/" class="flex items-center gap-2">
               <div
                 class="h-[40px] w-[60px] rounded-lg flex items-center justify-center overflow-hidden"
               >
@@ -188,7 +188,7 @@ onUnmounted(() => {
                 />
               </div>
               <!-- <p class="font-bold font-display text-xl text-fg">YouMi</p> -->
-            </a>
+            </NuxtLink>
           </div>
 
           <!-- 中间菜单 (桌面端显示) -->
