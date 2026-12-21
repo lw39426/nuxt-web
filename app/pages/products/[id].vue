@@ -244,7 +244,8 @@
                   ? 'bg-red-500 text-white border-red-500 hover:bg-red-600'
                   : 'border-fg text-fg hover:bg-fg hover:text-canvas'
               "
-              :disabled="favoritePending"
+              :disabled="favoritePending || !favoriteCode"
+              :title="!favoriteCode ? '缺少商品业务码，暂时无法收藏' : undefined"
               @click="toggleFavorite"
             >
               {{ isFavorite ? '♥ 已收藏' : '♡ 收藏角色' }}
@@ -343,6 +344,7 @@
 
 <script setup lang="ts">
 import type { Product, ProductBrand, ProductTag } from '~/types/product';
+import { getProductFavoriteCode } from '~/utils/productFavorite';
 import { useProductApi } from '~/composables/api/product';
 import { useProducts } from '~/composables/useProducts';
 import { useFavoriteStore } from '~/stores/favorite';
@@ -642,9 +644,11 @@ const metaRows = computed(() => {
   ].filter((row) => row.value);
 });
 
+const favoriteCode = computed(() => getProductFavoriteCode(detailData.value?.apiProduct));
+
 /** 收藏 / 取消收藏：权限检查和乐观更新由收藏 store 统一处理 */
 const toggleFavorite = async () => {
-  const itemCode = product.value?.code;
+  const itemCode = favoriteCode.value;
   if (!itemCode || favoritePending.value) return;
   favoritePending.value = true;
   try {
@@ -732,7 +736,7 @@ useHead(() => ({
 
 /** 收藏态：从全局缓存 Set 读取（内存匹配，0 网络请求），跨页自动同步 */
 const isFavorite = computed(() =>
-  product.value?.code ? favoriteStore.has('product', product.value.code) : false
+  favoriteCode.value ? favoriteStore.has('product', favoriteCode.value) : false
 );
 
 /** 挂载后触发评分条动画与收藏缓存预热 */

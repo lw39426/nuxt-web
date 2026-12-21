@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getProductFavoriteCode } from '~/utils/productFavorite'
 import { normalizeProduct, normalizeProductBrand } from '../../../server/utils/product'
 
 describe('normalizeProductBrand', () => {
@@ -26,6 +27,20 @@ describe('normalizeProductBrand', () => {
 })
 
 describe('normalizeProduct', () => {
+  it('只有 id 时保留展示标识，但首次和重复归一化都不能用于收藏', () => {
+    const product = normalizeProduct({ id: 25, product_code: ' ', code: '' })
+    expect(product.code).toBe('prd_25')
+    expect(getProductFavoriteCode(product)).toBe('')
+    expect(getProductFavoriteCode(normalizeProduct(product))).toBe('')
+    expect(getProductFavoriteCode(normalizeProduct({}))).toBe('')
+  })
+
+  it('明确返回的业务码即使与推导格式一致也可以收藏，并保留大小写', () => {
+    expect(getProductFavoriteCode(normalizeProduct({ product_code: 'prd_25' }))).toBe('prd_25')
+    expect(getProductFavoriteCode(normalizeProduct({ id: 25, code: 'prd_25' }))).toBe('prd_25')
+    expect(getProductFavoriteCode(normalizeProduct({ product_code: ' AbC ' }))).toBe('AbC')
+  })
+
   it('兼容旧接口的字符串品牌、蛇形价格与 id', () => {
     const product = normalizeProduct({
       id: 25,

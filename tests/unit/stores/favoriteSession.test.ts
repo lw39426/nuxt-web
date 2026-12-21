@@ -44,6 +44,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('缺少业务码时不发起收藏请求，也不修改收藏状态', async () => {
+  login(1)
+  const store = useFavoriteStore()
+  await store.toggle('product', '  ')
+  expect(client).not.toHaveBeenCalled()
+  expect(store.productCodes.size).toBe(0)
+})
+
 it('原页登录自动同步，更新头像、刷新令牌不重拉，退出立即清空', async () => {
   const store = useFavoriteStore()
   await store.ensureLoaded()

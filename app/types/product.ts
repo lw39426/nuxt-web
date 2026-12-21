@@ -41,9 +41,11 @@ export interface CharacterQuote {
 
 /** 商品对象 */
 export interface Product {
-  /** 兼容旧收藏接口的内部主键；新后端商品对象不再下发，业务标识统一使用 code */
+  /** 兼容旧数据的内部主键，不用于收藏 */
   id?: number
   code: string
+  /** 旧数据缺少业务码时，推导出的 code 仅用于展示和导航。 */
+  codeIsDerived?: boolean
   name: string
   description: string
   price: number

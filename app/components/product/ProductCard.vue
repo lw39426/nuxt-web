@@ -25,7 +25,8 @@
           class="w-10 h-10 rounded-full bg-surface shadow-sm ring-1 ring-line flex items-center justify-center text-fg-muted dark:text-fg transition-colors disabled:opacity-60"
           :aria-label="isFavorite ? '取消收藏' : '收藏'"
           :aria-pressed="isFavorite"
-          :disabled="favoritePending"
+          :disabled="favoritePending || !favoriteCode"
+          :title="!favoriteCode ? '缺少商品业务码，暂时无法收藏' : undefined"
           @click.stop="toggleFavorite"
         >
           <div
@@ -130,6 +131,7 @@
 
 <script setup lang="ts">
 import type { Product } from '~/types/product';
+import { getProductFavoriteCode } from '~/utils/productFavorite';
 import { useFavoriteStore } from '~/stores/favorite';
 import { useCompareStore } from '~/stores/compare';
 import { formatPriceFromCent } from '~/utils/format';
@@ -156,7 +158,7 @@ const toast = import.meta.client ? useToast() : null;
 const route = useRoute();
 const isComparePage = computed(() => route.path === '/compare');
 
-const favoriteCode = computed(() => props.product.code);
+const favoriteCode = computed(() => getProductFavoriteCode(props.product));
 
 /** 收藏态：从全局缓存 Set 读取（内存匹配，0 网络请求），跨页自动同步 */
 const isFavorite = computed(() =>

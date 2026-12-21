@@ -125,6 +125,8 @@ export const useFavoriteStore = defineStore('favorite', () => {
    * 3. 失败回滚 + 置脏，下次进入页面强制重拉，本地状态不会长期漂移
    */
   async function toggle(itemType: FavoriteItemType, code: string): Promise<boolean | undefined> {
+    const itemCode = code.trim()
+    if (!itemCode) return
     const ui = useUiStore()
     if (ui.blockMockWrite()) return
     if (!authStore.isAuthenticated) {
@@ -132,7 +134,6 @@ export const useFavoriteStore = defineStore('favorite', () => {
       return
     }
     const session = authStore.sessionVersion
-    const itemCode = code.trim()
     const target = codesOf(itemType)
     const next = !target.value.has(itemCode)
     if (next) target.value.add(itemCode)

@@ -34,10 +34,12 @@ export function normalizeProductBrand(raw: unknown): ProductBrand | null {
  */
 export function normalizeProduct(raw: Record<string, any>): Product {
   const id = raw?.id
+  const code = getProductCode(raw)
   const image = raw?.main_image || raw?.image || ''
   return {
     ...(id != null ? { id: Number(id) } : {}),
-    code: getProductCode(raw) || (id != null ? `prd_${id}` : ''),
+    code: code || (id != null ? `prd_${id}` : ''),
+    ...((!code && id != null) || raw?.codeIsDerived === true ? { codeIsDerived: true } : {}),
     name: raw?.name || raw?.title || '',
     description: raw?.description || '',
     price: Number(raw?.price) || 0,
